@@ -18,6 +18,8 @@
 
 .goal-achievement {
   position: relative;
+  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   container-type: size;
   color-scheme: dark;
@@ -128,7 +130,7 @@
 }
 
 .ga-success { z-index: 1; }
-.ga-wash, .ga-particles { position: absolute; inset: 0; pointer-events: none; }
+.ga-wash, .ga-wave, .ga-particles { position: absolute; inset: 0; pointer-events: none; }
 .ga-wash {
   border-radius: inherit;
   background:
@@ -137,16 +139,22 @@
     linear-gradient(178deg, #08140e 0%, #020704 60%, #010302 100%);
 }
 .ga-wave {
+  /* The soft falloff stays anchored to the screen as the light expands. */
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
+    linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect;
+}
+.ga-wave::before {
   position: absolute;
   top: 46%;
   left: 50%;
   width: 103cqw;
   height: 59cqh;
   translate: -50% -50%;
-  pointer-events: none;
   background: radial-gradient(ellipse closest-side,
     #41ff9a16 8%, #2bde8a10 42%, #1fe98b36 59%, #61f5ae65 72%, #bcffd89e 80%, #44e6ad39 89%, transparent 100%);
   opacity: 0;
+  content: "";
 }
 .ga-particles i {
   position: absolute;
@@ -252,7 +260,7 @@
 .ga-status { position: absolute; inset: auto 2% max(1.9cqh, env(safe-area-inset-bottom)); color: #c4eed5; font-size: 12px; text-align: center; }
 
 .goal-achievement[data-screen="reveal"] .ga-wash { animation: ga-wash-in 0.9s ease-in-out both; }
-.goal-achievement[data-screen="reveal"] .ga-wave { animation: ga-pulse 1.26s cubic-bezier(.2,.66,.36,1) both; }
+.goal-achievement[data-screen="reveal"] .ga-wave::before { animation: ga-pulse 1.26s cubic-bezier(.2,.66,.36,1) both; }
 .goal-achievement[data-screen="reveal"] .ga-medal { animation: ga-emerge 0.96s cubic-bezier(.18,.72,.31,1) 0.12s both; }
 .goal-achievement[data-screen="reveal"] .ga-particles i {
   animation: ga-burst 0.86s cubic-bezier(.13,.69,.25,1) var(--delay) both;
