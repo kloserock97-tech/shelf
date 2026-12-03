@@ -3,9 +3,11 @@ import { createMedalRenderer } from './medal-renderer.js';
 const walkingIcon = '<svg viewBox="0 0 32 36" fill="none" aria-hidden="true"><circle cx="19.6" cy="5.3" r="4.4" fill="currentColor"/><path d="M6.3 18.1c3.3-5.1 7.2-7.1 10.2-6.8 1.9.2 2.6 1.8 4 3.7 1.7 2.2 3.8 3.1 6 3.7M16.5 11.8l-3 10 7.1 4.4L24 34M12.7 24.8 8.4 34" stroke="currentColor" stroke-width="4.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const shareIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 12V2m-3 3 3-3 3 3M6.5 8H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-1.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const closeIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const checkIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 10 3.2 3.2L15 6.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>';
 const fallback = new URL('./medal.webp', import.meta.url).href;
 const fullTurn = Math.PI * 2;
 const startingYaw = 0.12;
+const timing = { autoplay: 1050, check: 475, progress: 1770, hold: 370, reveal: 1320 };
 const particles = [
   [8, 17, 3, 7, -54, 0.75], [31, 13, 4, 8, -29, 0.72], [47, 18, 2, 3, 31, 0.4],
   [60, 15, 4, 7, 23, 0.83], [82, 23, 3, 6, -37, 0.64], [93, 17, 3, 6, 60, 0.55],
@@ -13,10 +15,14 @@ const particles = [
   [93, 43, 4, 8, 89, 0.8], [10, 56, 4, 7, 37, 0.71], [76, 47, 2, 3, 34, 0.37],
   [87, 59, 3, 6, -24, 0.65], [8, 65, 4, 7, 61, 0.5], [65, 66, 3, 7, 12, 0.5],
   [23, 75, 2, 3, 24, 0.28], [78, 72, 3, 4, -22, 0.41], [41, 81, 2, 3, -39, 0.28],
+  [8, 27, 3, 8, 34, 0.55], [95, 32, 3, 5, -73, 0.48], [27, 24, 2, 4, 51, 0.43],
+  [74, 20, 2, 4, -12, 0.66], [16, 48, 3, 6, -40, 0.67], [85, 47, 3, 7, 19, 0.68],
+  [16, 70, 2, 4, 52, 0.53], [93, 70, 4, 7, 29, 0.56], [30, 68, 3, 4, -25, 0.39],
+  [65, 77, 3, 6, -22, 0.51], [52, 82, 2, 3, 43, 0.48], [19, 84, 2, 5, -39, 0.48],
 ].map(([x, y, w, h, turn, alpha], i) =>
-  `<i style="--x:${x}%;--y:${y}%;--w:${w};--h:${h};--turn:${turn}deg;--alpha:${alpha};--phase:-${i * 0.39}s"></i>`).join('');
+  `<i style="--x:${x}%;--y:${y}%;--start-x:${50 - x}cqw;--start-y:${51 - y}cqh;--w:${w};--h:${h};--turn:${turn}deg;--alpha:${alpha};--phase:-${i * 0.39}s;--delay:${250 + i % 7 * 20}ms"></i>`).join('');
 
-export function mountGoalAchievement(root, { showGoal = false } = {}) {
+export function mountGoalAchievement(root, { showGoal = false, autoPlay = false } = {}) {
   root.classList.add('goal-achievement');
   root.innerHTML = `
     <section class="ga-goal" aria-label="Цель">
@@ -27,32 +33,32 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
         <div class="ga-progress" role="progressbar" aria-label="Прогресс цели" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70"><span></span></div>
         <p class="ga-progress-label" aria-hidden="true">Прогресс · 70%</p>
       </header>
-      <div class="ga-next">
-        <h2>Что дальше</h2>
-        <p>Вы выполнили шаги цели. Посмотрите награду за выполнение.</p>
-        <button class="ga-chip ga-replay" type="button">Завершить цель</button>
-      </div>
       <div class="ga-step">
-        <h2>Шаги <span>6</span></h2>
-        <div class="ga-step-row">${walkingIcon}<span>Пройти 6000–7000 шагов в день</span><span class="ga-check" aria-label="Выполнено">✓</span></div>
+        <h2>Шаги <span class="ga-step-count" aria-live="polite">5 из 6</span></h2>
+        <button class="ga-step-row ga-replay" type="button">
+          ${walkingIcon}
+          <span class="ga-step-label">Пройти 6–7 тысяч шагов</span>
+          <span class="ga-check" aria-hidden="true">${checkIcon}</span>
+        </button>
       </div>
     </section>
     <section class="ga-success" aria-label="Цель достигнута" inert hidden>
       <div class="ga-wash" aria-hidden="true"></div>
       <div class="ga-wave" aria-hidden="true"></div>
-      <div class="ga-edge" aria-hidden="true"></div>
       <div class="ga-particles" aria-hidden="true">${particles}</div>
       <header class="ga-actions">
         <button class="ga-chip ga-share" type="button">Поделиться ${shareIcon}</button>
         <button class="ga-chip ga-close" type="button" aria-label="Закрыть">${closeIcon}</button>
       </header>
-      <h1 class="ga-title">Цель<br><span>достигнута</span></h1>
-      <div class="ga-medal" role="img" aria-label="Изумрудная медаль за физическую активность">
-        <img src="${fallback}" alt="" draggable="false">
-        <canvas aria-hidden="true"></canvas>
+      <div class="ga-reward">
+        <h1 class="ga-title">Цель <span>достигнута</span></h1>
+        <div class="ga-medal" role="img" aria-label="Изумрудная медаль за физическую активность">
+          <img src="${fallback}" alt="" draggable="false">
+          <canvas aria-hidden="true"></canvas>
+        </div>
+        <p class="ga-message">Все шаги выполнены. Медаль ваша.</p>
       </div>
-      <p class="ga-message">Поздравляем! Вы успешно завершили<br>цель по увеличению физической<br>активности</p>
-      <button class="ga-ok" type="button">Хорошо</button>
+      <button class="ga-chip ga-ok" type="button">Хорошо</button>
       <p class="ga-status" role="status"></p>
     </section>`;
 
@@ -61,6 +67,7 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
   const progress = root.querySelector('.ga-progress');
   const progressLabel = root.querySelector('.ga-progress-label');
   const replay = root.querySelector('.ga-replay');
+  const stepCount = root.querySelector('.ga-step-count');
   const share = root.querySelector('.ga-share');
   const close = root.querySelector('.ga-close');
   const ok = root.querySelector('.ga-ok');
@@ -76,7 +83,8 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
   let animation = 0;
   let previousFrame = 0;
   let introStarted = 0;
-  let progressStarted = 0;
+  let stepStarted = 0;
+  let autoplayRemaining = autoPlay && !reduced.matches ? timing.autoplay : 0;
   let lastProgress;
   let pointer = null;
   let yaw = startingYaw;
@@ -114,6 +122,14 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
     progressLabel.textContent = value === 100 ? 'Цель достигнута · 100%' : `Прогресс · ${value}%`;
   }
 
+  function setStepComplete(completed) {
+    replay.dataset.complete = String(completed);
+    replay.disabled = completed;
+    stepCount.textContent = completed ? '6 из 6' : '5 из 6';
+    if (completed) replay.setAttribute('aria-description', 'Шаг выполнен.');
+    else replay.removeAttribute('aria-description');
+  }
+
   function present({ animate, focus }) {
     state = animate ? 'reveal' : 'success';
     root.dataset.screen = state;
@@ -134,22 +150,24 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
     state = root.dataset.screen = 'goal';
     success.hidden = success.inert = true;
     goal.inert = false;
-    replay.disabled = false;
     pointer = null;
+    setStepComplete(false);
     setProgress(70);
     replay.focus({ preventScroll: true });
   }
 
-  function complete() {
+  function complete(focus) {
     if (state !== 'goal') return;
+    autoplayRemaining = 0;
+    moveFocus = focus;
+    setStepComplete(true);
     if (reduced.matches) {
       setProgress(100);
-      present({ animate: false, focus: true });
+      present({ animate: false, focus });
       return;
     }
-    state = root.dataset.screen = 'progress';
-    replay.disabled = true;
-    progressStarted = performance.now();
+    state = root.dataset.screen = 'checking';
+    stepStarted = performance.now();
     requestFrame();
   }
 
@@ -164,13 +182,23 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
     animation = 0;
     const elapsed = Math.min(34, now - (previousFrame || now));
     previousFrame = now;
+    if (state === 'goal' && autoplayRemaining > 0) {
+      autoplayRemaining -= elapsed;
+      if (autoplayRemaining <= 0) complete(false);
+    }
+    const sinceStep = now - stepStarted;
+    if (state === 'checking' && sinceStep >= timing.check) {
+      state = root.dataset.screen = 'progress';
+    }
     if (state === 'progress') {
-      const t = Math.min(1, (now - progressStarted) / 2340);
+      const t = Math.min(1, (sinceStep - timing.check) / timing.progress);
       setProgress(Math.round(70 + 30 * t * t * (3 - 2 * t)));
-      if (now - progressStarted >= 2750) present({ animate: true, focus: true });
+      if (sinceStep >= timing.check + timing.progress + timing.hold) {
+        present({ animate: true, focus: moveFocus });
+      }
     }
     if (state === 'reveal') {
-      const t = Math.min(1, (now - introStarted) / 1320);
+      const t = Math.min(1, (now - introStarted) / timing.reveal);
       yaw = startingYaw * t;
       if (t === 1) {
         state = root.dataset.screen = 'success';
@@ -183,7 +211,8 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
       velocity *= Math.exp(-elapsed / 145);
     }
     draw(now);
-    if (state === 'progress' || state === 'reveal' || (state === 'success' && renderer && !reduced.matches)) {
+    if (autoplayRemaining > 0 || state === 'checking' || state === 'progress' || state === 'reveal'
+      || (state === 'success' && renderer && !reduced.matches)) {
       requestFrame();
     }
   }
@@ -270,16 +299,17 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
 
   reduced.addEventListener('change', () => {
     velocity = 0;
-    if (reduced.matches && (state === 'progress' || state === 'reveal')) {
+    if (reduced.matches) autoplayRemaining = 0;
+    if (reduced.matches && ['checking', 'progress', 'reveal'].includes(state)) {
       setProgress(100);
-      present({ animate: false, focus: true });
+      present({ animate: false, focus: moveFocus });
     }
     requestFrame();
   }, { signal });
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && state === 'success') dismiss();
   }, { signal });
-  replay.addEventListener('click', complete, { signal });
+  replay.addEventListener('click', () => complete(true), { signal });
   close.addEventListener('click', dismiss, { signal });
   ok.addEventListener('click', dismiss, { signal });
   share.addEventListener('click', async () => {
@@ -301,10 +331,13 @@ export function mountGoalAchievement(root, { showGoal = false } = {}) {
   }, { signal });
 
   useRenderer();
-  if (showGoal) {
+  if (showGoal || autoPlay) {
     root.dataset.screen = 'goal';
+    setStepComplete(false);
     setProgress(70);
+    if (autoplayRemaining > 0) requestFrame();
   } else {
+    setStepComplete(true);
     setProgress(100);
     present({ animate: !reduced.matches, focus: false });
   }
