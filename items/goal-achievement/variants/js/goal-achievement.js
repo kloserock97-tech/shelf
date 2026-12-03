@@ -6,7 +6,7 @@ const closeIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path
 const checkIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 10 3.2 3.2L15 6.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>';
 const fallback = new URL('./medal.webp', import.meta.url).href;
 const fullTurn = Math.PI * 2;
-const timing = { autoplay: 1050, check: 475, progress: 1770, hold: 370, turnDelay: 140, reveal: 1320 };
+const timing = { autoplay: 1050, check: 475, progress: 2360, hold: 580, turnDelay: 140, reveal: 1320 };
 const particles = [
   [8, 17, 3, 7, -54, 0.75], [31, 13, 4, 8, -29, 0.72], [47, 18, 2, 3, 31, 0.4],
   [60, 15, 4, 7, 23, 0.83], [82, 23, 3, 6, -37, 0.64], [93, 17, 3, 6, 60, 0.55],
@@ -36,13 +36,14 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
         <h2>Шаги <span class="ga-step-count" aria-live="polite">5 из 6</span></h2>
         <button class="ga-step-row ga-replay" type="button">
           ${walkingIcon}
-          <span class="ga-step-label">Пройти 6–7 тысяч шагов</span>
+          <span class="ga-step-label">Пройти 6–7&nbsp;тысяч шагов</span>
           <span class="ga-check" aria-hidden="true">${checkIcon}</span>
         </button>
       </div>
     </section>
     <section class="ga-success" aria-label="Цель достигнута" inert hidden>
       <div class="ga-wash" aria-hidden="true"></div>
+      <div class="ga-screen-glow" aria-hidden="true"></div>
       <div class="ga-wave" aria-hidden="true"></div>
       <div class="ga-particles" aria-hidden="true">${particles}</div>
       <header class="ga-actions">

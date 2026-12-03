@@ -46,6 +46,11 @@
 }
 .ga-nav-title { position: absolute; inset: 16% 0 auto; font-size: clamp(11px, 3.4cqw, 15px); font-weight: 660; }
 .ga-walk { position: absolute; width: 11cqw; height: 17%; inset: 37% 0 auto; margin: auto; }
+.ga-goal-header:has(.ga-progress[aria-valuenow="100"]) .ga-walk {
+  opacity: 0;
+  transform: scale(0.62);
+  transition: opacity 400ms ease-in, transform 430ms ease-in;
+}
 .ga-walk svg { width: 100%; height: 100%; }
 .ga-goal-header h1 { position: absolute; inset: 57% 4% auto; font-size: clamp(15px, min(6.1cqw, 4.2cqh), 27px); line-height: 1.12; font-weight: 650; }
 .ga-progress {
@@ -92,15 +97,11 @@
   transition: background-color 180ms, color 180ms;
 }
 .ga-step-row > svg { flex: 0 0 clamp(13px, 4.2cqw, 17px); width: 100%; height: 18px; color: #a8b9ae; }
-.ga-step-label { position: relative; }
-.ga-step-label::after {
-  position: absolute;
-  inset: 52% 0 auto;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  content: "";
+.ga-step-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.28;
+  text-decoration: line-through 1px transparent;
 }
 .ga-check {
   display: grid;
@@ -117,20 +118,28 @@
 .ga-check svg { width: 18px; height: 18px; }
 .ga-check path { stroke-dasharray: 1; stroke-dashoffset: 1; }
 .goal-achievement .ga-step-row[data-complete="true"] { cursor: default; color: #a2b2a7; }
-.ga-step-row[data-complete="true"] .ga-step-label::after { transform: none; transition: transform 310ms cubic-bezier(.25,.75,.35,1); }
+.ga-step-row[data-complete="true"] .ga-step-label {
+  text-decoration-color: currentColor;
+  transition: text-decoration-color 235ms ease-out;
+}
 .ga-step-row[data-complete="true"] .ga-check {
   background: #63e5ae;
   border-color: #63e5ae;
   transition: background-color 180ms, border-color 180ms;
 }
 .ga-step-row[data-complete="true"] .ga-check path { stroke-dashoffset: 0; transition: stroke-dashoffset 230ms ease-out 110ms; }
+@container (max-width: 270px) {
+  .goal-achievement .ga-step-row { gap: 4px; padding-inline: 7px; }
+  .ga-check { width: 20px; height: 20px; }
+  .ga-check svg { width: 16px; height: 16px; }
+}
 @media (hover: hover) {
   .goal-achievement .ga-step-row:not(:disabled):hover { background: #21372a; }
   .ga-step-row:not(:disabled):hover .ga-check { scale: 1.08; }
 }
 
 .ga-success { z-index: 1; }
-.ga-wash, .ga-wave, .ga-particles { position: absolute; inset: 0; pointer-events: none; }
+.ga-wash, .ga-screen-glow, .ga-wave, .ga-particles { position: absolute; inset: 0; pointer-events: none; }
 .ga-wash {
   border-radius: inherit;
   background:
@@ -138,23 +147,40 @@
     radial-gradient(92% 49% at 4% 1%, #1946357d, transparent 81%),
     linear-gradient(178deg, #08140e 0%, #020704 60%, #010302 100%);
 }
+.ga-screen-glow {
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 96% 0%, #55ecca53, transparent 37%),
+    radial-gradient(ellipse at 0% 51%, #a5f94b58, transparent 21%),
+    radial-gradient(ellipse at 27% 104%, #b7ed6172, transparent 32%);
+  opacity: 0;
+}
 .ga-wave {
   /* The soft falloff stays anchored to the screen as the light expands. */
   mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
     linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
   mask-composite: intersect;
 }
-.ga-wave::before {
+.ga-wave::before, .ga-wave::after {
   position: absolute;
-  top: 46%;
   left: 50%;
-  width: 103cqw;
-  height: 59cqh;
   translate: -50% -50%;
-  background: radial-gradient(ellipse closest-side,
-    #41ff9a16 8%, #2bde8a10 42%, #1fe98b36 59%, #61f5ae65 72%, #bcffd89e 80%, #44e6ad39 89%, transparent 100%);
   opacity: 0;
   content: "";
+}
+.ga-wave::before {
+  top: 27%;
+  width: 112cqw;
+  height: 50cqh;
+  background: radial-gradient(ellipse closest-side,
+    transparent 47%, #1cdc8630 60%, #78f8bd63 76%, #b3ffd47e 82%, #48e0a931 91%, transparent 100%);
+}
+.ga-wave::after {
+  top: 37%;
+  width: 151cqw;
+  height: 67cqh;
+  background: radial-gradient(ellipse closest-side,
+    transparent 45%, #24e99917 60%, #29e59c4d 73%, #b8ffe1a8 82%, #78efc462 90%, transparent 100%);
 }
 .ga-particles i {
   position: absolute;
@@ -259,8 +285,17 @@
 .ga-ok::before { inset-block: 4px; }
 .ga-status { position: absolute; inset: auto 2% max(1.9cqh, env(safe-area-inset-bottom)); color: #c4eed5; font-size: 12px; text-align: center; }
 
-.goal-achievement[data-screen="reveal"] .ga-wash { animation: ga-wash-in 0.9s ease-in-out both; }
-.goal-achievement[data-screen="reveal"] .ga-wave::before { animation: ga-pulse 1.26s cubic-bezier(.2,.66,.36,1) both; }
+.goal-achievement[data-screen="reveal"] .ga-wash {
+  mask-image: linear-gradient(#000 0 52%, #0009 56%, transparent 63%);
+  mask-size: 100% 300%;
+  mask-repeat: no-repeat;
+  animation: ga-wash-in 1.02s ease-out both;
+}
+.goal-achievement:is([data-screen="reveal"], [data-screen="success"]) .ga-screen-glow {
+  animation: ga-glow-out 2.18s ease-out 0.24s both;
+}
+.goal-achievement[data-screen="reveal"] .ga-wave::before { animation: ga-pulse 0.62s cubic-bezier(.2,.66,.36,1) both; }
+.goal-achievement[data-screen="reveal"] .ga-wave::after { animation: ga-wave-sweep 1.09s ease-out 0.12s both; }
 .goal-achievement[data-screen="reveal"] .ga-medal { animation: ga-emerge 0.96s cubic-bezier(.18,.72,.31,1) 0.12s both; }
 .goal-achievement[data-screen="reveal"] .ga-particles i {
   animation: ga-burst 0.86s cubic-bezier(.13,.69,.25,1) var(--delay) both;
@@ -271,12 +306,31 @@
 .goal-achievement[data-screen="reveal"] :is(.ga-message, .ga-ok, .ga-actions) { animation-delay: 0.85s; }
 
 @keyframes ga-appear { from { opacity: 0; transform: translateY(0.65cqh); } to { opacity: 1; transform: none; } }
-@keyframes ga-wash-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ga-wash-in {
+  0% { mask-position: center 100%; }
+  12% { mask-position: center 91%; }
+  42% { mask-position: center 65%; }
+  72% { mask-position: center 41%; }
+  100% { mask-position: center 0%; }
+}
 @keyframes ga-pulse {
-  0% { opacity: 0; transform: translateY(-9cqh) scale(0.11); }
-  24% { opacity: 0.9; }
-  67% { opacity: 0.46; }
-  100% { opacity: 0; transform: translateY(5cqh) scale(2.18); }
+  0% { opacity: 0; transform: translateY(-6cqh) scale(0.12); }
+  29% { opacity: 0.75; }
+  68% { opacity: 0.32; }
+  100% { opacity: 0; transform: translateY(5cqh) scale(1.45); }
+}
+@keyframes ga-wave-sweep {
+  0% { opacity: 0; transform: translateY(-13cqh) scale(0.57); }
+  24% { opacity: 0.72; }
+  54% { opacity: 0.82; transform: translateY(12cqh) scale(1.04); }
+  82% { opacity: 0.50; }
+  100% { opacity: 0; transform: translateY(34cqh) scale(1.28); }
+}
+@keyframes ga-glow-out {
+  0% { opacity: 0; }
+  29% { opacity: 0.66; }
+  51% { opacity: 0.84; }
+  100% { opacity: 0; }
 }
 @keyframes ga-emerge {
   0% { opacity: 0; transform: translateY(-16cqh) scale(0.08); }
