@@ -52,9 +52,11 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
       </header>
       <div class="ga-reward">
         <h1 class="ga-title">Цель <span>достигнута</span></h1>
-        <div class="ga-medal" role="img" aria-label="Изумрудная медаль за физическую активность">
-          <img src="${fallback}" alt="" draggable="false">
-          <canvas aria-hidden="true"></canvas>
+        <div class="ga-medal-slot">
+          <div class="ga-medal" role="img" aria-label="Изумрудная медаль за физическую активность">
+            <img src="${fallback}" alt="" draggable="false">
+            <canvas aria-hidden="true"></canvas>
+          </div>
         </div>
         <p class="ga-message">Все шаги выполнены. Медаль ваша.</p>
       </div>
