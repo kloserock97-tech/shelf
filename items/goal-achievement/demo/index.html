@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Цель достигнута · Goal Achievement</title>
+  <link rel="stylesheet" href="../variants/js/goal-achievement.css">
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body {
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 28% 16%, #15614f 0%, #0a2722 38%, #030806 80%);
+    }
+    main { width: 100%; height: 100%; }
+    @media (min-aspect-ratio: 7/10) {
+      main {
+        height: min(96dvh, 920px);
+        width: min(470px, 46.8dvh);
+        border-radius: 5.9dvh;
+        box-shadow: 0 15px 65px #000b, 0 0 0 2px #ffffff17;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main></main>
+  <script type="module">
+    import { mountGoalAchievement } from '../variants/js/goal-achievement.js';
+    mountGoalAchievement(document.querySelector('main'), { showGoal: new URLSearchParams(location.search).has('goal') });
+  </script>
+</body>
+</html>
