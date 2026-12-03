@@ -148,20 +148,26 @@ export function createMedalMesh() {
   relief(rearLeg, FIGURE, 2.25, 0.066);
   relief(walker, FIGURE, 2.4);
 
+  // A shallow ellipsoid meets the enamel at the edge, like the rest of the relief.
+  const headBase = 0.104;
+  const headDepth = 0.099;
   const headRings = [];
   for (let row = 0; row < 12; row += 1) {
     const lat = row / 12 * Math.PI / 2;
     const radius = Math.cos(lat);
+    const rise = Math.sin(lat);
     headRings.push(Array.from({ length: 48 }, (_, i) => {
       const angle = i / 48 * TAU;
       const x = radius * Math.cos(angle);
       const y = radius * Math.sin(angle);
-      return vertex(110 + 16.5 * x + 1.4 * y, 57 + 17.3 * y, 0.133 + 0.186 * Math.sin(lat),
-        x, -y, Math.sin(lat), PEARL);
+      const nx = x * headDepth / 0.165;
+      const ny = (1.4 / 16.5 * x - y) * headDepth / 0.173;
+      return vertex(110 + 16.5 * x + 1.4 * y, 57 + 17.3 * y, headBase + headDepth * rise,
+        nx, ny, rise, PEARL);
     }));
     if (row > 0) join(headRings[row - 1], headRings[row]);
   }
-  const headTip = vertex(110, 57, 0.319, 0, 0, 1, PEARL);
+  const headTip = vertex(110, 57, headBase + headDepth, 0, 0, 1, PEARL);
   headRings.at(-1).forEach((index, i, ring) => indices.push(index, ring[(i + 1) % ring.length], headTip));
 
   for (const [x, y] of [[43, 66], [163, 67]]) {

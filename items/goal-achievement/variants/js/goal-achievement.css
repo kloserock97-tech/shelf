@@ -228,6 +228,8 @@
 .ga-medal--live { cursor: grab; touch-action: none; }
 .ga-medal--live canvas { visibility: visible; }
 .ga-medal--dragging { cursor: grabbing; }
+.goal-achievement[data-screen="success"] .ga-medal--live canvas { animation: ga-float 4.6s ease-in-out infinite; }
+.goal-achievement[data-screen="success"] .ga-medal--dragging canvas { animation-play-state: paused; }
 .ga-message {
   max-width: 24ch;
   font-size: clamp(12px, min(4cqw, 2.55cqh), 16px);
@@ -278,6 +280,11 @@
   0% { opacity: 0; transform: translate(var(--start-x), var(--start-y)) scale(0.12); }
   23% { opacity: 1; }
   100% { opacity: 1; transform: none; }
+}
+@keyframes ga-float {
+  0%, 50%, 100% { translate: 0 0; }
+  25% { translate: 0 -0.42cqh; }
+  75% { translate: 0 0.3cqh; }
 }
 @keyframes ga-drift {
   from { transform: translate(-1px, -3px) rotate(var(--turn)); opacity: calc(var(--alpha) * 0.65); }

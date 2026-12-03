@@ -6,8 +6,7 @@ const closeIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path
 const checkIcon = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 10 3.2 3.2L15 6.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>';
 const fallback = new URL('./medal.webp', import.meta.url).href;
 const fullTurn = Math.PI * 2;
-const startingYaw = 0.12;
-const timing = { autoplay: 1050, check: 475, progress: 1770, hold: 370, reveal: 1320 };
+const timing = { autoplay: 1050, check: 475, progress: 1770, hold: 370, turnDelay: 140, reveal: 1320 };
 const particles = [
   [8, 17, 3, 7, -54, 0.75], [31, 13, 4, 8, -29, 0.72], [47, 18, 2, 3, 31, 0.4],
   [60, 15, 4, 7, 23, 0.83], [82, 23, 3, 6, -37, 0.64], [93, 17, 3, 6, 60, 0.55],
@@ -83,11 +82,12 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
   let animation = 0;
   let previousFrame = 0;
   let introStarted = 0;
+  let idleStarted = 0;
   let stepStarted = 0;
   let autoplayRemaining = autoPlay && !reduced.matches ? timing.autoplay : 0;
   let lastProgress;
   let pointer = null;
-  let yaw = startingYaw;
+  let yaw = 0;
   let pitch = 0;
   let velocity = 0;
   let moveFocus = false;
@@ -134,9 +134,8 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
     state = animate ? 'reveal' : 'success';
     root.dataset.screen = state;
     moveFocus = focus;
-    introStarted = performance.now();
-    yaw = animate ? 0 : startingYaw;
-    pitch = velocity = 0;
+    idleStarted = introStarted = performance.now();
+    yaw = pitch = velocity = 0;
     status.textContent = '';
     success.hidden = false;
     goal.inert = true;
@@ -171,11 +170,16 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
     requestFrame();
   }
 
+  function idleAngles(now) {
+    if (reduced.matches || pointer || state !== 'success') return [0, 0];
+    const time = now - idleStarted;
+    return [0.112 * Math.sin(time / 860), 0.052 * Math.sin(time / 1320)];
+  }
+
   function draw(now) {
     if (!renderer || (state !== 'success' && state !== 'reveal')) return;
-    const drift = !reduced.matches && !pointer && state === 'success';
-    renderer.draw(yaw + (drift ? 0.075 * Math.sin((now - introStarted) / 960) : 0),
-      pitch + (drift ? 0.038 * Math.sin((now - introStarted) / 1440) : 0));
+    const [idleYaw, idlePitch] = idleAngles(now);
+    renderer.draw(yaw + idleYaw, pitch + idlePitch);
   }
 
   function tick(now) {
@@ -198,9 +202,12 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
       }
     }
     if (state === 'reveal') {
-      const t = Math.min(1, (now - introStarted) / timing.reveal);
-      yaw = startingYaw * t;
+      const turnProgress = (now - introStarted - timing.turnDelay) / (timing.reveal - timing.turnDelay);
+      const t = Math.max(0, Math.min(1, turnProgress));
+      yaw = fullTurn * t * t * (3 - 2 * t);
       if (t === 1) {
+        yaw = 0;
+        idleStarted = now;
         state = root.dataset.screen = 'success';
         success.inert = false;
         if (moveFocus) close.focus({ preventScroll: true });
@@ -255,6 +262,9 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
   }, { signal });
   medal.addEventListener('pointerdown', (event) => {
     if (!renderer || pointer || event.button !== 0) return;
+    const [idleYaw, idlePitch] = idleAngles(performance.now());
+    yaw += idleYaw;
+    pitch += idlePitch;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
     velocity = 0;
     medal.setPointerCapture(pointer.id);
@@ -276,6 +286,7 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
     if (pointer?.id !== event.pointerId) return;
     if (reduced.matches || event.type !== 'pointerup' || event.timeStamp - pointer.time > 75) velocity = 0;
     pointer = null;
+    idleStarted = performance.now();
     medal.classList.remove('ga-medal--dragging');
     requestFrame();
   }
@@ -287,8 +298,8 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
     event.preventDefault();
     velocity = 0;
     if (event.key === 'Home') {
-      yaw = startingYaw;
-      pitch = 0;
+      yaw = pitch = 0;
+      idleStarted = performance.now();
     }
     if (event.key === 'ArrowLeft') yaw -= Math.PI / 8;
     if (event.key === 'ArrowRight') yaw += Math.PI / 8;
