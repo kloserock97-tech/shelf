@@ -41,18 +41,18 @@ function toast(text) {
 const scroller = document.querySelector('.mp__scroller');
 const search = document.querySelector('.search');
 const field = search.querySelector('input');
-function openSearch() {
+function openSearch(focus = true) {
   scroller.scrollTop = 0;
   scroller.classList.add('is-searching');
   search.inert = false;
-  field.focus({ preventScroll: true });
+  if (focus) field.focus({ preventScroll: true });
 }
-function closeSearch() {
+function closeSearch(focus = true) {
   scroller.classList.remove('is-searching');
   search.inert = true;
   field.value = '';
   filter();
-  scroller.focus({ preventScroll: true });
+  if (focus) scroller.focus({ preventScroll: true });
 }
 function filter() {
   const q = field.value.trim().toLowerCase();
@@ -75,16 +75,16 @@ const compose = document.querySelector('.compose');
 const to = compose.querySelector('input[type="email"]');
 const send = compose.querySelector('[data-send]');
 let returnFocus = null;
-function openCompose() {
+function openCompose(focus = true) {
   returnFocus = document.activeElement;
   app.classList.add('composing');
-  setTimeout(() => to.focus({ preventScroll: true }), 60);
+  if (focus) setTimeout(() => to.focus({ preventScroll: true }), 60);
 }
-function closeCompose(sent) {
+function closeCompose(sent, focus = true) {
   app.classList.remove('composing');
   compose.querySelectorAll('input, textarea').forEach((f) => (f.value = ''));
   send.disabled = true;
-  (returnFocus?.isConnected ? returnFocus : scroller).focus({ preventScroll: true });
+  if (focus) (returnFocus?.isConnected ? returnFocus : scroller).focus({ preventScroll: true });
   if (sent) toast('Message sent');
 }
 to.addEventListener('input', () => (send.disabled = !to.value.includes('@')));
@@ -128,6 +128,13 @@ const pull = multiPull(document.querySelector('.mp'), {
     if (name === 'search') openSearch();
   }
 });
+document.addEventListener('shelf-showcase', ({ detail }) => {
+  if (detail === 'search') openSearch(false);
+  if (detail === 'close-search') closeSearch(false);
+  if (detail === 'compose') openCompose(false);
+  if (detail === 'close-compose') closeCompose(false, false);
+});
+
 soundBtn.addEventListener('click', () => {
   soundOn = !soundOn;
   try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch { /* storage blocked */ }

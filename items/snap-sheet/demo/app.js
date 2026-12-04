@@ -89,6 +89,8 @@ if (['half', 'full'].includes(q.get('detent'))) root.dataset.detent = q.get('det
 const sheet = snapSheet(root, { peek: 184, top: 62, half: 0.52 });
 document.querySelector('.place__btns [aria-label="Close"]').addEventListener('click', () => sheet.goTo('peek'));
 
+document.addEventListener('shelf-showcase', ({ detail }) => sheet.goTo(detail));
+
 // ?shot=1 freezes the sheet on its way from half to full, so the poster shows the morph; ?shot=<0…2> picks the spot
 const shot = q.get('shot');
 if (shot) requestAnimationFrame(() => sheet.freeze(shot === '1' ? 1.32 : Number(shot)));

@@ -57,6 +57,13 @@
   var q = new URLSearchParams(location.search);
   var review = EditReview.create(document.getElementById('reply'), { segments: segments });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'original') review.scrub(0);
+    if (detail === 'half') review.scrub(0.45);
+    if (detail === 'rewrite') review.scrub(1);
+    if (detail === 'review') review.show(5);
+  });
+
   // ?shot=1 — the poster: two edits kept, one rejected, a toolbar over the refund promise
   // ?shot=2 — mid-scrub: the rewrite half applied, one hunk caught mid-morph
   if (q.get('shot') === '1') {

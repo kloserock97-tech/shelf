@@ -31,7 +31,8 @@
     import { mountGoalAchievement } from '../variants/js/goal-achievement.js';
     const view = new URLSearchParams(location.search);
     const showGoal = view.has('goal');
-    mountGoalAchievement(document.querySelector('main'), { showGoal, autoPlay: !showGoal && !view.has('reward') });
+    const showcase = view.has('inline');
+    mountGoalAchievement(document.querySelector('main'), { showGoal, showcase, autoPlay: !showGoal && !showcase && !view.has('reward') });
   </script>
 </body>
 </html>

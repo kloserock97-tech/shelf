@@ -55,6 +55,12 @@
     onTake: function (note) { var r = rewrites[note.text]; return r ? { rewrite: r } : null; }
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'start') q.start();
+    if (detail === 'note') q.queue('Keep each plan description under 40 words', 'after');
+    if (detail === 'reset') q.restart();
+  });
+
   // ?shot=1 — the poster: one note already in the run, step 3 paused at 45%, two notes waiting (one interrupts)
   if (shot) {
     document.querySelector('.hint').style.display = 'none';

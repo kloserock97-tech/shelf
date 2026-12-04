@@ -79,6 +79,13 @@
     formatX: (x) => `${x.toFixed(1)} km`
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    const ratios = { early: 0.28, middle: 0.51, late: 0.72 };
+    const root = document.querySelector('.hs');
+    root.classList.toggle('is-touch', detail !== 'clear');
+    if (detail !== 'clear') chart.show(Math.round((xs.length - 1) * ratios[detail]), 'extremum');
+  });
+
   // ?shot=1 — the scrubber resting on the ridge top, its double pulse caught mid-ring
   if (new URLSearchParams(location.search).get('shot') === '1') {
     const top = [...chart.extrema].filter(([, kind]) => kind === 'peak').map(([i]) => i).sort((a, b) => ys[b] - ys[a])[0];

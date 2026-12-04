@@ -75,6 +75,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   check(found >= 1 && found <= 10 && (await page.locator('.sh-card:not([hidden])').first().getAttribute('data-slug')) === 'spring-toggle', `searching "spring toggle" should put Spring Toggle first among a few cards (got ${found})`);
   const inlineSwitch = page.frameLocator('#grid [data-slug="spring-toggle"] [data-ready] .sh-card__frame').getByRole('switch');
   await inlineSwitch.waitFor();
+  await page.waitForFunction(() => document.querySelector('#grid [data-slug="spring-toggle"] iframe')?.contentDocument?.querySelector('[role="switch"]')?.getAttribute('aria-checked') === 'false');
   const checked = await inlineSwitch.getAttribute('aria-checked');
   await inlineSwitch.click();
   check((await inlineSwitch.getAttribute('aria-checked')) !== checked, 'Spring Toggle does not respond inside the card');
@@ -140,13 +141,11 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
       return top >= innerHeight - 25 && top < innerHeight;
     }, slug);
     await stage.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    check((await card.locator('[data-inline-preview][data-ready]').count()) === 0, 'a card switches before its live preview loads');
     releaseDemo();
-    await page.waitForTimeout(450);
-    check((await order()) === before, 'scrolling changes the order of cards');
-    check((await card.locator('[data-inline-preview][data-ready]').count()) === 0, 'a late demo replaces its poster after the card is visible');
-    check((await page.locator('#grid .sh-card__video').count()) === 0, 'scrolling starts a recorded loop');
-    await card.locator('[data-inline-play]').click();
     await card.locator('[data-inline-preview][data-ready]').waitFor();
+    check((await order()) === before, 'scrolling changes the order of cards');
+    check((await page.locator('#grid .sh-card__video').count()) === 0, 'scrolling starts a recorded loop');
   } finally {
     releaseDemo();
     await page.close();

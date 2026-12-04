@@ -40,17 +40,20 @@
     };
     rest();
 
-    btn.addEventListener('click', async () => {
-      try {
-        await copyText(mail);
-      } catch (e) {
-        location.href = `mailto:${mail}`;
-        return;
+    btn.addEventListener('click', async (event) => {
+      const preview = !event.isTrusted && new URLSearchParams(location.search).has('inline');
+      if (!preview) {
+        try {
+          await copyText(mail);
+        } catch (e) {
+          location.href = `mailto:${mail}`;
+          return;
+        }
       }
       btn.classList.add('is-done');
       if (label) label.textContent = text.copied;
       status.textContent = text.copied;
-      btn.dispatchEvent(new CustomEvent('copied', { detail: mail, bubbles: true }));
+      if (!preview) btn.dispatchEvent(new CustomEvent('copied', { detail: mail, bubbles: true }));
       clearTimeout(back);
       back = setTimeout(rest, 1800);
     });

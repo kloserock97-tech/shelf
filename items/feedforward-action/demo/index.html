@@ -120,6 +120,12 @@
   // ?shot=archive: "Archive 3 paid" previewed instead.
   (() => {
     const box = document.querySelector('.ffa');
+    document.addEventListener('shelf-showcase', ({ detail }) => {
+      if (!box.ffa) return;
+      if (detail === 'sort') box.ffa.preview('sort');
+      if (detail === 'mark') box.ffa.preview('style');
+      if (detail === 'clear') box.ffa.clear();
+    });
     const shot = new URLSearchParams(location.search).get('shot');
     if (!shot || !box.ffa) return;
     document.documentElement.classList.add('is-shot');

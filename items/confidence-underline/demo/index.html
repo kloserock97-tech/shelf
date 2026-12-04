@@ -74,6 +74,12 @@
   var q = new URLSearchParams(location.search);
   var notes = ConfidenceText.create(document.getElementById('notes'), spans, { heat: q.get('heat') === '1' });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'date') notes.open(1);
+    if (detail === 'budget') notes.open(9);
+    if (detail === 'close') notes.close();
+  });
+
   // ?shot=1 — the poster: one phrase open with its readings and the source
   if (q.get('shot') === '1') {
     document.body.classList.add('shot');

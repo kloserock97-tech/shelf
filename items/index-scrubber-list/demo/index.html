@@ -103,6 +103,11 @@ Lin Zhou|Data visualisation`.split(/[;\n]/).map((s) => { const [name, sub] = s.s
     root.dataset.sound = on ? 'on' : 'off';
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'clear') isl.release();
+    else isl.hold(detail.toUpperCase());
+  });
+
   // ?shot=1: a scrub frozen on M, the M header stuck; ?letter=K picks another letter
   const q = new URLSearchParams(location.search);
   if (q.has('shot')) requestAnimationFrame(() => isl.hold((q.get('letter') || 'M').toUpperCase()));

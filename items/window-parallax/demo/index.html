@@ -175,6 +175,12 @@
     if (state === 'granted') { btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Motion on'; }
     else btn.textContent = state === 'unsupported' ? 'No motion sensor' : 'Motion not allowed';
   });
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'left') wp.lookFrom(-0.35, 0.16);
+    if (detail === 'right') wp.lookFrom(0.36, -0.22);
+    if (detail === 'center') wp.lookFrom(0, 0);
+  });
+
   // ?shot=1: the eye up and to the right, so the left wall, the floor and the depth are all on show
   if (new URLSearchParams(location.search).has('shot')) wp.lookFrom(0.36, -0.22);
 })();

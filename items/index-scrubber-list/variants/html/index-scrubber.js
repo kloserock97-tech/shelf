@@ -263,6 +263,11 @@
 
     return {
       go(L, smooth = true) { go(live.find((it) => it.L === L), smooth); },
+      release() {
+        lens(null);
+        rail.classList.remove('is-active');
+        root.classList.remove('is-scrubbing');
+      },
       /** freeze a scrub on a letter, for posters and tests */
       hold(L) {
         const it = live.find((q) => q.L === L);

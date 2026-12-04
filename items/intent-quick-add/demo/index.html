@@ -135,6 +135,11 @@
     qa.set(b.textContent);
     qa.focus();
   }));
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    const samples = { type: 'Book flights to Lisbon', show: 'Book flights to Lisbon for @anna tomorrow 9am #offsite €240', clear: '' };
+    qa.set(samples[detail] ?? '');
+  });
+
   if (q.has('shot')) {
     const text = 'Book flights to Lisbon for @anna tomorrow 9am #offsite €240';
     qa.set(text, text.indexOf('9am') + 3);

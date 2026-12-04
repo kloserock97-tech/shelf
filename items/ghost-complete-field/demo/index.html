@@ -141,6 +141,13 @@
     setTimeout(() => { status.textContent = 'Draft saved'; }, 1800);
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'sample') body.preview('Hi Anna, I’ve attached the upd');
+    if (detail === 'accept') body.preview(body.input.value + body.suggestion);
+    if (detail === 'clear') body.preview('');
+  });
+  document.addEventListener('shelf-showcase-stop', () => body.endPreview());
+
   // ?shot=1 — the poster: a subject in place and a sentence half-typed with its grey rest showing;
   // ?shot=wait — the shimmer while the source thinks
   if (q.has('shot')) {

@@ -63,7 +63,8 @@
     let timer = 0;
     let speak = 0;
 
-    const atEnd = () => document.activeElement === input && input.selectionStart === input.selectionEnd && input.selectionEnd === input.value.length;
+    let showingExample = false;
+    const atEnd = () => (showingExample || document.activeElement === input) && input.selectionStart === input.selectionEnd && input.selectionEnd === input.value.length;
 
     function render() {
       const text = input.value;
@@ -209,6 +210,14 @@
       refreshExamples() { exIndex = -1; rotate(true); loop(); },
       /** put text in the field and ask for a suggestion, as if typed */
       set(text) { input.value = text; prev = text; dismissed = false; input.focus(); input.setSelectionRange(text.length, text.length); suggest(); },
+      preview(text) {
+        showingExample = Boolean(text);
+        input.value = prev = text;
+        dismissed = false;
+        input.setSelectionRange(text.length, text.length);
+        suggest();
+      },
+      endPreview() { showingExample = false; render(); },
       get suggestion() { return ghost; },
       input
     };

@@ -104,6 +104,11 @@
     ]
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    const layouts = { bars: 0, share: 1, speed: 2, region: 3 };
+    chart.show(layouts[detail]);
+  });
+
   // ?shot=1 — the speed swarm with one slow bug held
   if (new URLSearchParams(location.search).get('shot') === '1') {
     chart.show(2, false);

@@ -141,6 +141,13 @@
     list.dataset.sound = on ? 'on' : 'off';
   });
 
+  const previewRows = sr.rows();
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'start') sr.open(previewRows[0], 'start');
+    if (detail === 'other') { sr.close(); sr.open(previewRows[1], 'end'); }
+    if (detail === 'close') sr.close();
+  });
+
   // ?shot=1: one row open, one past the commit point mid-swipe, one already removed
   if (new URLSearchParams(location.search).has('shot')) {
     const rows = sr.rows();

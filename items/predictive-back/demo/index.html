@@ -253,6 +253,11 @@
   });
   trip.querySelector('.nav-back').addEventListener('click', () => nav.back());
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'peek') nav.preview(0.32);
+    if (detail === 'restore') nav.preview(0);
+  });
+
   // ?shot=1 — the poster: Lisbon is open and the back swipe is a third of the way, just past the commit point.
   // ?p=0.2&edge=right — any frozen progress from either edge.
   const q = new URLSearchParams(location.search);

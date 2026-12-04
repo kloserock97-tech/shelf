@@ -78,13 +78,18 @@
     }
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'replay') w.play(ANSWER, { seed: 7 });
+    if (detail === 'finish') w.seek(1);
+  });
+
   var q = new URLSearchParams(location.search);
   if (q.get('shot') === '1') {
     // the poster: 84% of the answer in, four blocks live, the chart still a skeleton
     document.querySelector('.hint').style.display = 'none';
     w.setSource(ANSWER);
     w.seek(Number(q.get('at')) || 0.84);
-  } else {
+  } else if (!q.has('inline')) {
     w.play(ANSWER, { seed: 7 });
   }
 </script>

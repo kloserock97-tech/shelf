@@ -380,6 +380,7 @@
     root.ffa = {
       preview(kind) { const b = byKind(kind); if (b) preview(b); },
       commit(kind, opts) { const b = byKind(kind); if (b) commit(b, opts); },
+      clear: rest,
       undo
     };
   }

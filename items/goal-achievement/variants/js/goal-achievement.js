@@ -21,7 +21,7 @@ const particles = [
 ].map(([x, y, w, h, turn, alpha], i) =>
   `<i style="--x:${x}%;--y:${y}%;--start-x:${50 - x}cqw;--start-y:${51 - y}cqh;--w:${w};--h:${h};--turn:${turn}deg;--alpha:${alpha};--phase:-${i * 0.39}s;--delay:${250 + i % 7 * 20}ms"></i>`).join('');
 
-export function mountGoalAchievement(root, { showGoal = false, autoPlay = false } = {}) {
+export function mountGoalAchievement(root, { showGoal = false, autoPlay = false, showcase = false } = {}) {
   root.classList.add('goal-achievement');
   root.innerHTML = `
     <section class="ga-goal" aria-label="Цель">
@@ -148,14 +148,14 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
     requestFrame();
   }
 
-  function dismiss() {
+  function dismiss(focus = true) {
     state = root.dataset.screen = 'goal';
     success.hidden = success.inert = true;
     goal.inert = false;
     pointer = null;
     setStepComplete(false);
     setProgress(70);
-    replay.focus({ preventScroll: true });
+    if (focus) replay.focus({ preventScroll: true });
   }
 
   function complete(focus) {
@@ -345,7 +345,12 @@ export function mountGoalAchievement(root, { showGoal = false, autoPlay = false 
   }, { signal });
 
   useRenderer();
-  if (showGoal || autoPlay) {
+  if (showcase) document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'complete') complete(false);
+    if (detail === 'dismiss') dismiss(false);
+  }, { signal });
+
+  if (showGoal || autoPlay || showcase) {
     root.dataset.screen = 'goal';
     setStepComplete(false);
     setProgress(70);

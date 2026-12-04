@@ -14,7 +14,13 @@
   <main id="demo"></main>
   <script type="module">
     import { mountFoodPhotoAdd } from '../variants/js/food-photo-add.js';
-    mountFoodPhotoAdd(document.querySelector('#demo'));
+    const host = document.querySelector('#demo');
+    let unmount = mountFoodPhotoAdd(host);
+    document.addEventListener('shelf-showcase', ({ detail }) => {
+      if (detail !== 'reset') return;
+      unmount();
+      unmount = mountFoodPhotoAdd(host);
+    });
   </script>
 </body>
 </html>

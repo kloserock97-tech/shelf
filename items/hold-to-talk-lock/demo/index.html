@@ -145,6 +145,22 @@
     root.dataset.sound = on ? 'on' : 'off';
   });
 
+  let showingExample = false;
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'cancel') {
+      talk.cancel();
+      showingExample = false;
+      return;
+    }
+    const locked = detail === 'lock';
+    showingExample = true;
+    talk.freeze({ t: locked ? 4.4 : 1.6, locked, dy: locked ? 0 : -38, transcript: 'Running ten minutes late' });
+  });
+  document.addEventListener('shelf-showcase-stop', () => {
+    if (showingExample) talk.cancel();
+    showingExample = false;
+  });
+
   // ?shot=1: a recording held mid-way, the finger drifting up toward the lock, the transcript filling in;
   // ?shot=locked — the hands-free state
   const q = new URLSearchParams(location.search);

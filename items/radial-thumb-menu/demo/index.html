@@ -109,6 +109,12 @@
     seg.querySelector(`[data-hand="${next}"]`).focus();
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'open') menu.openArc();
+    if (detail === 'select') menu.preview(1);
+    if (detail === 'close') menu.close(false);
+  });
+
   // ?shot=1: the arc open, the thumb on "Scan document"; ?hand=left mirrors it; ?item=0…4 picks another item
   const q = new URLSearchParams(location.search);
   if (q.get('hand') === 'left') setHand('left');

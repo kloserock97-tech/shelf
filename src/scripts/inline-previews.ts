@@ -1,4 +1,5 @@
 import { showPreviewSize } from './preview-tools';
+import { createShowcase } from './showcase';
 
 interface Preview {
   player: HTMLElement;
@@ -6,15 +7,20 @@ interface Preview {
   frame?: HTMLIFrameElement;
   visible: boolean;
   nearby: number;
-  allowVisibleLoad: boolean;
+  loaded: boolean;
+  showcase?: ReturnType<typeof createShowcase>;
   requested: boolean;
+  interacting?: boolean;
   focusOnReady: boolean;
   failed: boolean;
 }
 
 const PRELOAD_MARGIN = 480;
-const MAX_AUTO_FRAMES = 9;
-const MAX_AUTO_GPU_FRAMES = 2;
+const MAX_PRELOAD_FRAMES = 9;
+const MAX_PRELOAD_GPU_FRAMES = 2;
+const SCROLL_IDLE = 180;
+
+const saveData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
 
 // Keep a usable layout viewport at the card's aspect ratio, so the scene fills the whole preview.
 function fit(preview: Preview) {
@@ -36,12 +42,13 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
   for (const player of grid.querySelectorAll<HTMLElement>('[data-inline-preview]')) {
     const play = player.querySelector<HTMLButtonElement>('[data-inline-play]');
     if (!play) continue;
-    play.hidden = false;
-    previews.set(player, { player, play, visible: false, nearby: 0, allowVisibleLoad: false, requested: false, focusOnReady: false, failed: false });
+    play.hidden = !reduceMotion.matches && !saveData();
+    previews.set(player, { player, play, visible: false, nearby: 0, loaded: false, requested: false, focusOnReady: false, failed: false });
   }
   if (!previews.size) return () => {};
 
   const active = new Set<Preview>();
+  let scrollTimer = 0;
   const resize = new ResizeObserver((entries) => {
     for (const { target } of entries) fit(previews.get(target as HTMLElement)!);
   });
@@ -52,17 +59,33 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     }
     preview.frame?.remove();
     preview.frame = undefined;
+    preview.showcase?.destroy();
+    preview.showcase = undefined;
+    preview.loaded = false;
     active.delete(preview);
     resize.unobserve(preview.player);
     preview.player.removeAttribute('data-ready');
     preview.player.removeAttribute('aria-busy');
     const tools = preview.player.querySelector<HTMLElement>('[data-preview-tools]');
     if (tools) tools.hidden = true;
-    preview.play.hidden = false;
+    preview.play.hidden = !reduceMotion.matches && !saveData() && !preview.failed;
+  }
+
+  function reveal(preview: Preview) {
+    const { player, play, frame } = preview;
+    if (!frame || player.hasAttribute('data-ready')) return;
+    player.setAttribute('data-ready', '');
+    frame.removeAttribute('tabindex');
+    fit(preview);
+    if (preview.focusOnReady && (document.activeElement === play || player.closest('.sh-card__stage')?.contains(document.activeElement))) {
+      frame.focus({ preventScroll: true });
+    }
+    preview.focusOnReady = false;
+    play.hidden = true;
   }
 
   function start(preview: Preview) {
-    const { player, play } = preview;
+    const { player } = preview;
     const frame = document.createElement('iframe');
     frame.className = 'sh-card__frame';
     frame.title = player.dataset.previewTitle!;
@@ -70,35 +93,28 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     frame.tabIndex = -1;
     frame.addEventListener('load', () => {
       if (preview.frame !== frame) return;
+      const scene = frame.contentDocument;
       // A missing local demo can resolve to the catalogue's 404 page.
-      if (!player.hasAttribute('data-ready') && (!frame.contentDocument?.body || frame.contentDocument.querySelector('.sh-app > .sh-sidebar'))) {
+      if (!scene?.body || scene.querySelector('.sh-app > .sh-sidebar')) {
         preview.failed = true;
         stop(preview);
         return;
       }
-      // A poster already visible during a scroll stays in place until the visitor starts the demo.
-      if (preview.visible && !preview.allowVisibleLoad && !preview.requested) {
-        stop(preview);
-        return;
-      }
-      player.setAttribute('data-ready', '');
+      preview.loaded = true;
       player.removeAttribute('aria-busy');
-      frame.removeAttribute('tabindex');
-      const scene = frame.contentDocument;
-      scene?.addEventListener('click', (event) => {
-        if (event.defaultPrevented || !event.detail || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      scene.addEventListener('click', (event) => {
+        if (!event.isTrusted || event.defaultPrevented || !event.detail || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const hit = event.target as Element | null;
         const stageRoot = hit?.parentElement === scene.body && hit?.matches('main:not([tabindex]):not([contenteditable])');
         if (hit !== scene.body && hit !== scene.documentElement && !stageRoot) return;
         const card = player.closest<HTMLElement>('.sh-card');
         if (card) openCard(card);
       });
-      fit(preview);
-      if (preview.focusOnReady && (document.activeElement === play || player.closest('.sh-card__stage')?.contains(document.activeElement))) {
-        frame.focus({ preventScroll: true });
-      }
-      preview.focusOnReady = false;
-      play.hidden = true;
+      preview.showcase?.destroy();
+      const slug = player.closest<HTMLElement>('.sh-card')?.dataset.slug;
+      preview.showcase = slug ? createShowcase(scene, slug, () => { preview.interacting = true; }) : undefined;
+      if (preview.requested || preview.interacting) preview.showcase?.interrupt();
+      update(preview);
     });
     const url = new URL(player.dataset.inlinePreview!, location.href);
     url.searchParams.set('inline', '1');
@@ -111,20 +127,27 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     resize.observe(player);
   }
 
+  function update(preview: Preview) {
+    if (preview.loaded && (!scrollTimer || !preview.visible || preview.requested)) reveal(preview);
+    preview.showcase?.setPlaying(preview.visible && preview.player.hasAttribute('data-ready') && !document.hidden && !reduceMotion.matches);
+  }
+
   function sync() {
-    if (document.hidden) return;
-    if (grid.inert) {
-      // Embedded documents can move focus even after loading. Release them while a dialog owns it.
-      for (const preview of active) {
-        if (preview.visible && preview.player.hasAttribute('data-ready')) preview.allowVisibleLoad = true;
-        stop(preview);
-      }
+    if (document.hidden) {
+      for (const preview of active) preview.showcase?.setPlaying(false);
       return;
     }
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    const automatic = !reduceMotion.matches && !connection?.saveData;
-    const candidates = [...previews.values()].filter(({ requested, visible, nearby, allowVisibleLoad, player, failed }) => !failed &&
-      (requested && visible || automatic && (visible ? allowVisibleLoad || player.hasAttribute('data-ready') : nearby > 0)));
+    if (grid.inert) {
+      // Embedded documents can move focus even after loading. Release them while a dialog owns it.
+      for (const preview of active) stop(preview);
+      return;
+    }
+    const automatic = !reduceMotion.matches && !saveData();
+    for (const preview of previews.values()) {
+      preview.play.hidden = preview.player.hasAttribute('data-ready') || automatic && !preview.failed;
+    }
+    const candidates = [...previews.values()].filter(({ requested, visible, nearby, failed }) => !failed &&
+      (requested && visible || automatic && (visible || nearby > 0)));
     const priority = ({ requested, visible }: Preview) => requested ? 2 : visible ? 1 : 0;
     candidates.sort((a, b) => priority(b) - priority(a) || b.nearby - a.nearby);
     // A card that's already live keeps its scene until the whole preview leaves the screen.
@@ -133,12 +156,15 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     for (const preview of candidates) {
       if (chosen.has(preview)) continue;
       const gpu = preview.player.hasAttribute('data-gpu');
-      if (!preview.requested && (chosen.size >= MAX_AUTO_FRAMES || gpu && gpuFrames >= MAX_AUTO_GPU_FRAMES)) continue;
+      if (!preview.visible && (chosen.size >= MAX_PRELOAD_FRAMES || gpu && gpuFrames >= MAX_PRELOAD_GPU_FRAMES)) continue;
       if (gpu) gpuFrames++;
       chosen.add(preview);
     }
     for (const preview of active) if (!chosen.has(preview)) stop(preview);
-    for (const preview of chosen) if (!preview.frame) start(preview);
+    for (const preview of chosen) {
+      if (!preview.frame) start(preview);
+      update(preview);
+    }
   }
 
   const visibility = new IntersectionObserver((entries) => {
@@ -146,8 +172,9 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
       const preview = previews.get(entry.target as HTMLElement)!;
       if (preview.visible && !entry.isIntersecting) {
         preview.requested = false;
+        preview.interacting = false;
         preview.focusOnReady = false;
-        preview.allowVisibleLoad = false;
+        preview.showcase?.reset();
       }
       preview.visible = entry.isIntersecting;
     }
@@ -172,6 +199,7 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     preview.failed = false;
     preview.requested = true;
     preview.visible = true;
+    preview.showcase?.interrupt();
     if (preview.frame && preview.player.hasAttribute('data-ready')) {
       preview.frame.focus({ preventScroll: true });
     } else {
@@ -181,17 +209,14 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
   });
   reduceMotion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
+  window.addEventListener('scroll', () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = window.setTimeout(() => {
+      scrollTimer = 0;
+      sync();
+    }, SCROLL_IDLE);
+  }, { capture: true, passive: true });
   new MutationObserver(sync).observe(grid, { attributes: true, attributeFilter: ['inert'] });
 
-  return (cards: HTMLElement[]) => {
-    // Initial render, search and sorting can present new scenes without a scroll.
-    for (const card of cards) {
-      const player = card.querySelector<HTMLElement>('[data-inline-preview]');
-      const preview = player && previews.get(player);
-      if (!preview) continue;
-      const rect = player.getBoundingClientRect();
-      preview.allowVisibleLoad = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
-    }
-    sync();
-  };
+  return sync;
 }

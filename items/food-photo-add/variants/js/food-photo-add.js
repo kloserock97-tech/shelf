@@ -199,7 +199,7 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
     activate('entry');
     entry.hidden = false;
     await animate(entry, [{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], 570, { easing: GLIDE });
-    if (!signal.aborted) photos.focus({ preventScroll: true });
+    if (!signal.aborted && moveFocus) photos.focus({ preventScroll: true });
   }
 
   async function openPhotos() {
@@ -214,7 +214,7 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
         { transform: 'translateY(0)', filter: 'blur(0px)' },
       ], 560, { easing: GLIDE }),
     ]);
-    if (!signal.aborted) selected.focus({ preventScroll: true });
+    if (!signal.aborted && moveFocus) selected.focus({ preventScroll: true });
   }
 
   async function closePanel(which) {
@@ -226,13 +226,13 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
       if (signal.aborted) return;
       picker.hidden = shade.hidden = true;
       activate('entry');
-      photos.focus({ preventScroll: true });
+      if (moveFocus) photos.focus({ preventScroll: true });
     } else {
       await animate(entry, [{ transform: 'translateY(0)' }, { transform: 'translateY(104%)' }], 420);
       if (signal.aborted) return;
       entry.hidden = true;
       activate('diary');
-      add.focus({ preventScroll: true });
+      if (moveFocus) add.focus({ preventScroll: true });
     }
   }
 
@@ -395,10 +395,11 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
     particles.classList.remove('is-dispersing');
     activate('diary');
     status.textContent = `${MEAL.title} добавлен в завтрак. ${MEAL.kcal} ккал.`;
-    add.focus({ preventScroll: true });
+    if (moveFocus) add.focus({ preventScroll: true });
   }
 
-  async function run(action) {
+  let moveFocus = true;
+  async function run(action, focus = true) {
     if (busy || signal.aborted) return;
     const allowed = {
       diary: { add: openEntry },
@@ -406,13 +407,14 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
       picker: { select: addSelection, 'close-photos': () => closePanel('picker') },
     }[state]?.[action];
     if (!allowed) return;
+    moveFocus = focus;
     busy = true;
     try { await allowed(); } finally { busy = false; }
   }
 
   root.addEventListener('click', event => {
     const action = event.target.closest('button[data-action]')?.dataset.action;
-    if (action) void run(action);
+    if (action) void run(action, event.isTrusted);
   }, { signal });
   root.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;

@@ -82,6 +82,12 @@
     root.dataset.sound = on ? 'on' : 'off';
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    const date = picker.value;
+    date.setDate(date.getDate() + (detail === 'forward' ? 4 : -4));
+    picker.set(date);
+  });
+
   // ?shot=1: February 2027 (29–31 greyed out), the day wheel caught between two rows
   if (shot) {
     const day = picker.wheels.day.el;

@@ -341,6 +341,11 @@
   fill();
   render(hints.state);
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    if (detail === 'hint') hints.show('archive');
+    if (detail === 'dismiss') hints.dismiss();
+  });
+
   // ?shot=1 — the moment after the third ⋯ → Archive: the hint points at the real button
   if (shot) {
     for (let i = 0; i < 3; i++) run('archive', 'menu', true);

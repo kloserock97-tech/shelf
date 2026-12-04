@@ -287,6 +287,19 @@
     bc.showAreas(on);
   });
 
+  document.addEventListener('shelf-showcase', ({ detail }) => {
+    const selectors = { menu: '[aria-label="Main menu"]', file: '.file', zoom: '[aria-label="Zoom in"]' };
+    if (detail === 'clear') {
+      bc.showAreas(false);
+      return;
+    }
+    const target = app.querySelector(selectors[detail]);
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    bc.showAreas(true);
+    bc.pointAt(rect.left - 18, rect.top + rect.height / 2, 0.8, 0);
+  });
+
   // ?shot=1: a still frame for the poster. The pointer hangs above the tools, moving towards the zoom rail.
   if (new URLSearchParams(location.search).has('shot')) {
     sw.setAttribute('aria-checked', 'true');

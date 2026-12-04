@@ -181,6 +181,12 @@
       tour.start(0);
     });
 
+    document.addEventListener('shelf-showcase', ({ detail }) => {
+      if (detail === 'start') tour.start(0);
+      if (detail === 'next' && tour.open) tour.next();
+      if (detail === 'close') tour.end();
+    });
+
     // ?shot=1: poster frame, step 3 on "New project": the card has flipped to fit inside the frame
     if (params.has('shot')) {
       document.documentElement.classList.add('is-shot');
