@@ -52,7 +52,7 @@ html.sb-resizing { cursor: col-resize; user-select: none; }
     margin: var(--sidebar-inset) var(--sidebar-inset) var(--sidebar-inset) var(--space-2);
     border-radius: var(--radius-xl);
   }
-  html:not(.sb-attached) .sh-toolbar:is(.sh-library-tools, .sh-item-tools) { top: var(--sidebar-inset); }
+  html:not(.sb-attached) .sh-toolbar.sh-item-tools { top: var(--sidebar-inset); }
 }
 .sh-toolbar .sh-sidebar-toggle { display: none; }
 .sh-sidebar-scrim { display: none; }
@@ -534,13 +534,13 @@ html[data-from="collection"] .sh-crumbs li[data-crumb="all"], html[data-from="co
 .sh-library-head .sh-toolbar__count:empty { display: none; }
 .sh-library-head p { margin: var(--space-2) 0 0; max-width: 64ch; color: var(--label-secondary); font-size: 15px; line-height: 23px; }
 .sh-toolbar.sh-library-tools {
+  position: relative; top: auto;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3);
   padding: var(--space-1) var(--space-6) var(--space-3);
 }
-html:not(.sb-attached) .sh-toolbar.sh-library-tools::before,
 html:not(.sb-attached) .sh-toolbar.sh-item-tools::before { mask-image: none; }
-.sh-toolbar.sh-library-tools::before { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-html:has(.sh-library-tools) { scroll-padding-top: calc(var(--toolbar-height) + 48px); }
+.sh-toolbar.sh-library-tools::before { content: none; }
+html:has(.sh-library-tools) { scroll-padding-top: var(--space-4); }
 .sh-library-tools__top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 @media (min-width: 701px) {
   .sh-library-tools:has(> .sh-filters__row) .sh-library-tools__top { grid-column: 1 / -1; }
@@ -827,8 +827,8 @@ button.sh-menu__item { appearance: none; margin: 0; border: 0; width: 100%; back
   background-size: 16px 16px; background-position: center;
 }
 .sh-card__frame {
-  position: absolute; left: 50%; top: 50%; display: block; border: 0; background: transparent;
-  transform: translate(-50%, -50%) scale(var(--preview-scale, 1));
+  position: absolute; inset: 0 auto auto 0; display: block; border: 0; background: transparent;
+  transform: scale(var(--preview-scale, 1)); transform-origin: top left;
   opacity: 0; visibility: hidden; transition: opacity 150ms var(--ease-out);
 }
 .sh-card__player[data-ready] .sh-card__frame { opacity: 1; visibility: visible; pointer-events: auto; }
@@ -1085,6 +1085,7 @@ button.sh-menu__item { appearance: none; margin: 0; border: 0; width: 100%; back
 }
 .sh-ql .sh-stage { min-height: 0; height: clamp(340px, 48dvh, 500px); border-radius: 12px; corner-shape: round; }
 .sh-ql .sh-stage[data-device="phone"] { min-height: 532px; }
+.sh-ql .sh-stage[data-device="phone"] .sh-stage__viewport { width: 100%; box-shadow: none; }
 .sh-ql__info { display: grid; gap: var(--space-3); min-width: 0; padding: 0 var(--space-2) var(--space-2) 0; }
 .sh-ql__info .sh-sheet__title { margin: 0; font: 450 clamp(30px, 3.2vw, 44px)/1.1 var(--font-sans); letter-spacing: -0.045em; overflow-wrap: anywhere; }
 .sh-ql__summary { margin: 0; font: 400 16px/25px var(--font-sans); color: var(--label-secondary); }

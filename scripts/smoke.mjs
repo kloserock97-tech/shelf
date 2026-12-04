@@ -51,6 +51,16 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   const cards = await page.locator('.sh-card:not([hidden])').count();
   check(cards > 0, 'the library shows no cards');
   check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'a new session should start in the dark theme');
+  const phonePreview = page.locator('#grid [data-slug="food-photo-add"] .sh-card__player[data-ready]');
+  await phonePreview.waitFor();
+  check(await phonePreview.evaluate((player) => {
+    const stage = player.getBoundingClientRect();
+    const frame = player.querySelector('iframe').getBoundingClientRect();
+    return Math.abs(stage.width - frame.width) <= 1 && Math.abs(stage.height - frame.height) <= 1;
+  }), 'the phone iframe does not fill the card');
+  await page.evaluate(() => window.scrollTo(0, innerHeight));
+  check(await page.locator('.sh-library-tools').evaluate((toolbar) => toolbar.getBoundingClientRect().bottom <= 0), 'the catalogue toolbar stays fixed while scrolling');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('Control+k');
   check(await page.locator('#palette').isVisible(), '⌘K does not open the palette');
   await page.keyboard.type('grass');

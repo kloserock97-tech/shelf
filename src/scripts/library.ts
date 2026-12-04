@@ -521,6 +521,7 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     if (!pop || !opener) return;
     if (d.narrow.matches) { pop.style.removeProperty('left'); pop.style.removeProperty('top'); pop.style.removeProperty('max-height'); return; }
     const r = opener.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= innerHeight) { closePop(false); return; }
     const w = pop.offsetWidth || 320;
     const left = Math.max(12, Math.min(r.left, innerWidth - w - 12));
     const top = r.bottom + 6;
@@ -615,6 +616,7 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
   function placeSort() {
     if (!sortMenu || sortMenu.hidden || !sortBtn) return;
     const r = sortBtn.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= innerHeight) { closeSort(false); return; }
     const below = innerHeight - r.bottom - 18;
     const above = r.top - 18;
     const flip = below < 280 && above > below;

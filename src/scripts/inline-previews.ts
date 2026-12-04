@@ -12,18 +12,16 @@ const MIN_VISIBLE = 0.3;
 const MAX_FRAMES = 6;
 const MAX_AUTO_GPU_FRAMES = 2;
 
-// Give the component a usable viewport even when the catalogue cards are narrow.
+// Keep a usable layout viewport at the card's aspect ratio, so the scene fills the whole preview.
 function fit(preview: Preview) {
   const { player, frame } = preview;
-  const width = player.clientWidth;
-  const height = player.clientHeight;
+  const { width, height } = player.getBoundingClientRect();
   if (!frame || !width || !height) return;
   const phone = player.dataset.device === 'phone';
-  const viewportWidth = phone ? 390 : Math.max(width, 520);
-  const viewportHeight = phone ? 700 : Math.round(height * viewportWidth / width);
-  frame.style.width = `${viewportWidth}px`;
-  frame.style.height = `${viewportHeight}px`;
-  frame.style.setProperty('--preview-scale', String(Math.min(width / viewportWidth, height / viewportHeight)));
+  const scale = Math.min(1, width / (phone ? 390 : 520), phone ? height / 700 : 1);
+  frame.style.width = `${Math.ceil(width / scale)}px`;
+  frame.style.height = `${Math.ceil(height / scale)}px`;
+  frame.style.setProperty('--preview-scale', String(scale));
 }
 
 export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryList) {
