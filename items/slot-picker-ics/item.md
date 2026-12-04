@@ -18,7 +18,7 @@ variants:
 poster: poster.webp
 jobs: [contact, input]
 collections: [no-assets]
-pairs: [copy-address-button, contact-footer]
+pairs: [copy-address-button]
 ---
 - Настройка — JSON в `<script type="application/json" class="spk-config">`: имя хоста, его часовой пояс (IANA), адрес, длительность (20 мин), шаг (30 мин), число дней (7), запас до первого слота (3 ч), доля «занятых» слотов и часы по дням недели в поясе хоста (`"thu": ["13:00-17:30"]`).
 - Слоты:

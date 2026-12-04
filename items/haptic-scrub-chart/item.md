@@ -19,7 +19,6 @@ variants:
 poster: poster.webp
 jobs: [data, feedback, quality]
 collections: [from-research]
-pairs: [audio-graph, scrub-kpi-sparkline]
 ---
 - Ввод — Pointer Events на области графика с `touch-action: none`, поэтому ведение пальцем не прокручивает страницу. Положение по X округляется до ближайшего замера.
 - Три сигнала, у каждого своя строка в легенде, она подсвечивается в момент сигнала:

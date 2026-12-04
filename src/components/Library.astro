@@ -47,10 +47,7 @@ const sections = mode !== 'type'
   : [];
 
 // The library opens on one featured piece, shown big like a shelf in a shop window.
-const FEATURED = ['garden-loader', 'glass-diorama', 'quiet-hill-hero', 'windcrest'];
-const hero = mode === 'all'
-  ? FEATURED.map((s) => items.find((i) => i.id === s)).find((i) => i && posterUrl(i)) ?? items.find((i) => posterUrl(i))
-  : undefined;
+const hero = mode === 'all' ? items.find((i) => posterUrl(i)) : undefined;
 // Collections on All items: a shelf of tiles under the featured piece, each a mosaic of three covers. The collection's
 // own `cover` picks come first; if one is missing, members of other kinds fill in, then any member.
 const collTiles = mode === 'all' || mode === 'favorites'

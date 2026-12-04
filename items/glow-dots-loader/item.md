@@ -17,7 +17,6 @@ variants:
   - { id: html, label: HTML, files: [glow-dots.js, radiance.js, sdf-core.js, dom-mask.js, glow-dots.css, index.html] }
 poster: poster.webp
 jobs: [loading, feedback]
-pairs: [radiance-ui-light, relief-icons]
 ---
 - Сцена освещения — сама карточка, 1 пиксель GI на css px. `dom-mask.js` рисует текст (`data-gd-text`, по слову через Range, шрифт из computed style) и кнопку (`data-gd-box`) дважды: цветом в полном разрешении и заслонами в разрешении GI. Перерисовка — только по ResizeObserver и при смене текста (MutationObserver).
 - `sdf-core.js` (общее ядро с `relief-icons` и `radiance-ui-light`) строит jump flooding'ом два поля: до ближайшего заслона (для лучей) и до ближайшего открытого пикселя (откуда брать свет внутри букв и кнопки).

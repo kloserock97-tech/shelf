@@ -17,7 +17,7 @@ demo:
 variants:
   - { id: html, label: HTML, files: [chart-skeleton.js, chart-skeleton.css, index.html] }
 poster: poster.webp
-pairs: [morph-progress, hash-kit]
+pairs: [morph-progress]
 ---
 - Четыре состояния: `loading()`, `data(values)`, `empty({ title, text, action })`, `error({ title, text, action })`. Состояние пишется в `data-state` корня, цвета и пунктир переключает CSS.
 - Оси настоящие с первого кадра: сетка, базовая линия и даты известны до ответа сервера. Неизвестны только числа по Y — на их месте скруглённые плашки 22×8 px, которые к концу морфа сменяются подписями (`--csk-reveal`).

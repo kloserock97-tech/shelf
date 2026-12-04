@@ -17,7 +17,6 @@ variants:
   - { id: html, label: HTML, files: [morph.js, morph.css, index.html] }
 jobs: [navigation, showcase, storytelling]
 collections: [feels-expensive, no-assets]
-pairs: [case-study-page, object-card]
 poster: poster.webp
 ---
 - Две настоящие страницы (`index.html` и `case.html`), на обеих `@view-transition { navigation: auto; }`. Браузер снимает старую страницу, загружает новую и анимирует между снимками элементов с одинаковым `view-transition-name`: подложка карточки → панель героя, обложка → обложка, название → заголовок.

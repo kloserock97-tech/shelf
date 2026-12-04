@@ -16,7 +16,7 @@ demo:
   grid: false
 variants:
   - { id: html, label: HTML, files: [unit-morph.js, unit-morph.css, index.html] }
-pairs: [scented-filter-chips, hop-forecast-chart]
+pairs: [scented-filter-chips]
 poster: poster.webp
 ---
 - Раскладка — чистая функция `(records, width, height)`: для каждой записи отдаёт `[x, y, радиус, квадратность]`, ранг для стаггера, порядок чтения, подписи и группы для скрытого списка. В комплекте четыре: `columns` (столбик режется ровно на столько точек, сколько записей), `waffle` (темы заполняют колонки по очереди), `swarm` (ось, лог или линейная, точки расталкиваются по вертикали ближе к оси), `tiles` (блок на регион, одинаковый размер точки для всех).

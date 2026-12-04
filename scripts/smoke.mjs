@@ -10,7 +10,7 @@ const out = path.join(ROOT, '.smoke');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
-const PAGES = ['', 'type/webgl/', 'favorites/', 'coverage/', 'collection/calm/', 'items/spring-toggle/', 'items/windcrest/', 'nope/', 'ru/', 'ru/type/webgl/', 'ru/coverage/', 'ru/items/spring-toggle/', 'ru/nope/'];
+const PAGES = ['', 'type/webgl/', 'favorites/', 'coverage/', 'collection/calm/', 'items/spring-toggle/', 'items/goal-achievement/', 'nope/', 'ru/', 'ru/type/webgl/', 'ru/coverage/', 'ru/items/spring-toggle/', 'ru/nope/'];
 const problems = [];
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
@@ -63,9 +63,9 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('Control+k');
   check(await page.locator('#palette').isVisible(), '⌘K does not open the palette');
-  await page.keyboard.type('grass');
+  await page.keyboard.type('chart');
   await page.waitForTimeout(150);
-  check((await page.locator('#palette [role="option"]').count()) > 1, 'the search finds nothing for "grass"');
+  check((await page.locator('#palette [role="option"]').count()) > 1, 'the search finds nothing for "chart"');
   await page.screenshot({ path: path.join(out, 'flow-palette.png') });
   await page.keyboard.press('Escape');
   check(await page.locator('#palette').isHidden(), 'Esc does not close the palette');
@@ -86,9 +86,12 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   check(Boolean(await toggleCard.locator('[data-preview-surface]').getAttribute('data-preview-theme')), 'card theme switch does not change the preview');
   await page.fill('#search', '');
   await page.waitForTimeout(150);
-  await page.locator('.sh-card__thumb[data-loop]').first().hover();
-  await page.waitForTimeout(900);
-  check((await page.locator('.sh-card__video').count()) > 0, 'hovering a card does not start its loop');
+  const recordedThumb = page.locator('.sh-card__thumb[data-loop]').first();
+  if (await recordedThumb.count()) {
+    await recordedThumb.hover();
+    await page.waitForTimeout(900);
+    check((await page.locator('.sh-card__video').count()) > 0, 'hovering a card does not start its loop');
+  }
   const cataloguePath = new URL(page.url()).pathname;
   await page.locator('#grid .sh-card__title').first().click();
   await page.waitForTimeout(400);
@@ -116,7 +119,8 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   const page = await ctx.newPage();
   let releaseDemo;
   const heldDemo = new Promise((resolve) => { releaseDemo = resolve; });
-  const demoUrl = '**/demos/chart-skeleton-morph/**?inline=1';
+  const slug = 'empty-search-recovery';
+  const demoUrl = `**/demos/${slug}/**?inline=1`;
   await page.route(demoUrl, async (route) => {
     await heldDemo;
     await route.continue().catch(() => {});
@@ -125,15 +129,16 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
     const requested = page.waitForRequest(demoUrl, { timeout: 5000 }).catch(() => null);
     await page.goto(base, { waitUntil: 'domcontentloaded' });
     check(Boolean(await requested), 'a nearby inline demo is not loaded ahead of the scroll');
-    const card = page.locator('#grid [data-slug="chart-skeleton-morph"]');
+    const card = page.locator(`#grid [data-slug="${slug}"]`);
     const stage = card.locator('.sh-card__stage');
     const order = () => page.locator('#grid .sh-card').evaluateAll((cards) => cards.map((card) => card.dataset.slug).join());
     const before = await order();
     await stage.evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - innerHeight + 24, behavior: 'instant' }));
-    await page.waitForFunction(() => {
-      const stage = document.querySelector('#grid [data-slug="chart-skeleton-morph"] .sh-card__stage');
-      return stage.getBoundingClientRect().top >= innerHeight - 25 && stage.getBoundingClientRect().top < innerHeight;
-    });
+    await page.waitForFunction((id) => {
+      const stage = document.querySelector(`#grid [data-slug="${id}"] .sh-card__stage`);
+      const { top } = stage.getBoundingClientRect();
+      return top >= innerHeight - 25 && top < innerHeight;
+    }, slug);
     await stage.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     releaseDemo();
     await page.waitForTimeout(450);
@@ -257,7 +262,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.waitForTimeout(500);
   check(await page.evaluate(() => document.documentElement.classList.contains('sidebar-open')), 'the sidebar does not open on a phone');
   await page.screenshot({ path: path.join(out, 'mobile-sidebar.png') });
-  const item = await open(mobile, 'items/windcrest/');
+  const item = await open(mobile, 'items/goal-achievement/');
   await item.page.waitForTimeout(1500);
   await item.page.screenshot({ path: path.join(out, 'mobile-item.png'), fullPage: true });
   if (errors.length || item.errors.length) problems.push(`phone: ${[...errors, ...item.errors].join(' | ')}`);

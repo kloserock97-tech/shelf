@@ -17,7 +17,6 @@ variants:
   - { id: html, label: HTML, files: [native-scrolly.css, native-scrolly.js, index.html] }
 poster: poster.webp
 jobs: [storytelling, data]
-pairs: [scroll-chapter-timeline]
 ---
 - История прокручивается внутри своего контейнера `.nsc`. Узко — график прилип сверху на 60% высоты, шаги проходят под ним, линия чтения на 78% высоты. От 640 px ширины контейнера (container query) — шаги слева, график справа на всю высоту, линия чтения посередине.
 - Каждый шаг — триггер: `timeline-trigger-name: --nsc-sN` и `timeline-trigger-source: view(block …)` со вставками, которые сжимают область просмотра в линию чтения. Шаг активен, пока лежит на линии. Имена видны графику через `trigger-scope` на `.nsc`.

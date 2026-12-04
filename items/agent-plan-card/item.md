@@ -18,7 +18,6 @@ variants:
 poster: poster.webp
 jobs: [input, loading, feedback]
 collections: [ai-native]
-pairs: [history-scrubber]
 ---
 - Вход — `{ title, subtitle, steps: [{ id, text }] }` и `run(step, { signal })`, который возвращает `{ ok, note }`. Сигнал прерывается паузой, откатом и «Start over».
 - До запуска шаг перетаскивается за ручку (Pointer Events, соседи расступаются, посадка — FLIP за 200 мс) или ↑/↓ на ручке; текст правится по клику (Enter — сохранить, Esc — отменить); Skip зачёркивает шаг.

@@ -19,7 +19,7 @@ variants:
 poster: poster.webp
 jobs: [contact, feedback]
 collections: [playful]
-pairs: [corner-shape-kit, slot-picker-ics]
+pairs: [slot-picker-ics]
 ---
 - Отправка: обычная форма с `required` и `type="email"`, кнопка на 0,5 с переходит в «Sending…». Бэкенда в элементе нет: настоящий запрос вешается через `root.st.send = async (data) => …`, отказ промиса оставляет форму и пишет в статус «Not sent».
 - Морф: форма и билет получают общее имя перехода, кнопка Send и корешок — второе. Есть `Element.startViewTransition` — переход ограничен блоком, иначе документный; имена ставятся только на время перехода, с номером экземпляра, классы `st-card` и `st-stub`. Снимки не растягиваются (`object-fit: none`): рамка едет 560 мс с лёгким перелётом, старое гаснет за 200 мс, новое проявляется с задержкой 140 мс. Без View Transitions — появление через Web Animations. «Write another» морфит обратно и ставит фокус в сообщение.
