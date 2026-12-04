@@ -101,15 +101,23 @@
     float wet = smoothstep(-.6,.6,depth);
     vec3 color = mix(air,bulk,wet);
     color += vec3(.18,.49,.57) * rimLight * (1. - wet) * .27;
-    float ripple = sin(x * 32. + rim * 18. + t * .92);
-    float gradient = (1. - exp(-travel / 25.)) * lens;
-    vec2 displacement = vec2(
-      (clamp(normal, -1.8, 1.8)*9. + ripple*4. + clamp(curve,-1.,1.)*6.) * gradient * 2.5,
-      -(18. + ripple*4. + glint*4.) * gradient
-    ) / size;
-    vec2 sampleAt = p + displacement * wet * (1. - reduced);
+    // Sample the actual glyph mask through a curved air–water interface.
+    // Near the lip successive pixels sample almost the same row of the glyph,
+    // stretching its submerged strokes while the dry part remains registered.
+    float slope = clamp(normal, -2., 2.);
+    vec2 rayInWater = refract(vec2(0., 1.), normalize(vec2(slope, -1.)), 1./1.333);
+    float roll = sin(27.*x - 1.3*t + 2.2*slope) + .36*sin(52.*x + .8*t);
+    float footprint = 1. - exp(-travel / 9.);
+    float nearRim = exp(-travel / 49.);
+    float thickness = 26. + 14.*impact;
+    vec2 bend = rayInWater * thickness / max(rayInWater.y,.4);
+    float stretch = (1.-exp(-travel/32.)) * (24. + 6.*roll + 5.*impact);
+    vec2 shift = vec2((bend.x + 5.*roll + 4.*clamp(curve,-1.,1.))*footprint,
+                      -stretch + 3.*slope*roll*footprint) * nearRim;
+    vec2 sampleAt = p + shift / size * wet * (1. - reduced);
     float label = texture(ink,sampleAt).a;
-    color = mix(color, mix(vec3(.94,.98,1.), vec3(.78,.95,1.),wet*.77),label);
+    vec3 lettering = mix(vec3(.96,.985,1.),vec3(.80,.924,.97),wet*(.53+.35*nearRim));
+    color = mix(color,lettering,label);
     pixel = vec4(clamp(color,0.,1.),1.);
   }`;
 
@@ -181,8 +189,7 @@
       try { renderer = makeRenderer(canvas, ink); }
       catch { renderer = null; }
       canvas.dataset.renderer = renderer ? 'webgl2' : 'canvas';
-      if (renderer) backup.remove();
-      else canvas.after(backup);
+      canvas.after(backup);
     }
     connectRenderer();
     const wave = new Float32Array(count);
@@ -195,6 +202,15 @@
     let clock = 0, last = 0, accumulator = 0, frame = 0;
     let reduced = false, active = true, width = 1, height = 1, scale = 1;
     let previousLabel = '', previousLabelY = 0;
+    let labelTop = 0, labelBottom = Infinity;
+    const edges = [0, 1].map(side => ({ side, age: 2, energy: 0, previousY: NaN, lift: 0 }));
+    const drops = [];
+    let sprayWasVisible = false;
+    function waterY(x) {
+      const index = clamp(x / width, 0, 1) * (count - 1);
+      const i = Math.min(count - 2, Math.floor(index));
+      return height * (line[i] + (line[i + 1] - line[i]) * (index - i));
+    }
     let gesture, onInteract, pullEdge = 0, pullTarget = 0, pull = 0, pullSpeed = 0;
     const pointerEvents = new AbortController();
 
@@ -238,6 +254,93 @@
                       Math.abs(target.light - light)*.05, impact*.01, Math.abs(pullTarget - pull)*.002, Math.abs(pullSpeed)*.0002);
     }
 
+    function advanceSpray(dt) {
+      for (const edge of edges) {
+        const y = waterY(edge.side * width);
+        const rise = Number.isFinite(edge.previousY) ? (edge.previousY - y) / dt : 0;
+        edge.previousY = y;
+        edge.age += dt;
+        if (y < 8 || y > height - 4 || reduced || edge.age < .52 || rise < width * .24) continue;
+        edge.age = 0;
+        edge.energy = clamp(rise / (width * 1.4), .22, 1);
+        edge.lift = Math.min(width * (.065 + .105 * edge.energy), y - 3);
+        // The wall redirects the rising sheet inward. Spray tears off its tip.
+        edge.emitted = false;
+      }
+      for (const edge of edges) {
+        if (edge.age < .14 || edge.age > .45 || edge.emitted || !edge.energy) continue;
+        edge.emitted = true;
+        const tip = sheetTip(edge);
+        for (let i = 0; i < 2 + Math.round(edge.energy * 6) && drops.length < 32; i++) {
+          const direction = edge.side ? -1 : 1;
+          drops.push({ x: tip.x, y: tip.y,
+            vx: direction * width * (.04 + Math.random() * .24) * (.65 + edge.energy),
+            vy: -width * (.08 + Math.random() * .29) * (.65 + edge.energy),
+            r: width * (.0026 + Math.random() * .0045), age: 0 });
+        }
+      }
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i];
+        d.age += dt;
+        d.vy += width * 1.9 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.y + d.r >= waterY(d.x) && d.vy > 0) {
+          impulse(clamp(d.x / width, 0, 1), .025 * d.r, .023);
+          drops.splice(i, 1);
+        } else if (d.age > 1.3 || d.x < 0 || d.x > width) drops.splice(i, 1);
+      }
+    }
+
+    function sheetTip(edge) {
+      const u = Math.min(1, edge.age / .55);
+      const direction = edge.side ? -1 : 1;
+      const x = edge.side * width + direction * edge.lift * (.13 + u * .98);
+      const lift = edge.lift * Math.sin(Math.PI * u) * (1 - .30 * u);
+      return { x, y: waterY(x) - lift, lift, direction };
+    }
+
+    function drawSpray(ctx) {
+      for (const edge of edges) {
+        if (edge.age >= .55 || !edge.energy) continue;
+        const wallX = edge.side * width;
+        const { x, y, lift, direction } = sheetTip(edge);
+        const footX = x + direction * lift * .12;
+        const baseY = waterY(wallX);
+        // A thin, tapering sheet: the leading lip curls over the returning water.
+        ctx.beginPath();
+        ctx.moveTo(wallX, baseY - lift * .60);
+        ctx.bezierCurveTo(wallX + direction * lift * .17, baseY - lift * 1.15,
+                          x - direction * lift * .14, y - lift * .22, x, y);
+        ctx.bezierCurveTo(x - direction * lift * .42, y - lift * .12,
+                          x - direction * lift * .5, waterY(footX), footX, waterY(footX) + 2);
+        ctx.lineTo(wallX, baseY + 2);
+        ctx.closePath();
+        const tint = ctx.createLinearGradient(0, y - 2, 0, Math.max(y + 1, baseY + 3));
+        tint.addColorStop(0, 'rgba(159,225,237,.80)');
+        tint.addColorStop(.22, 'rgba(51,161,190,.83)');
+        tint.addColorStop(1, 'rgba(10,128,163,.18)');
+        ctx.fillStyle = tint;
+        ctx.fill();
+      }
+      for (const d of drops) {
+        ctx.save();
+        ctx.translate(d.x,d.y);
+        ctx.rotate(Math.atan2(d.vy,d.vx));
+        const elongation = 1 + Math.min(.6, Math.hypot(d.vx,d.vy)/width);
+        ctx.scale(elongation, 1/Math.sqrt(elongation));
+        ctx.beginPath();
+        ctx.arc(0, 0, d.r, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(94,183,206,.84)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-d.r*.25, -d.r*.30, d.r*.33, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(226,250,255,.9)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     function geometry() {
       const top = height * .223;
       const bottom = height - 13;
@@ -250,6 +353,13 @@
         const span = (x - pullEdge) / .088;
         const held = pull * Math.exp(-span * span);
         line[i] = reduced ? 0 : width * ((x - .5)*tilt + wave[i]) - (1.9 + impact*2.4)*wall + held;
+        for (const edge of edges) {
+          if (reduced || edge.age >= 1.2 || !edge.energy) continue;
+          const distance = Math.abs(x-edge.side);
+          const progress = (distance - .51*edge.age) / (.046 + .035*edge.age);
+          const decay = Math.exp(-3.2*edge.age) * Math.min(1,edge.age*13);
+          line[i] -= width*.10 * edge.energy * decay * (1-2*progress*progress)*Math.exp(-progress*progress);
+        }
         min = Math.min(min, line[i]);
         max = Math.max(max, line[i]);
       }
@@ -270,19 +380,23 @@
       return fraction;
     }
 
-    function draw() {
+    function draw(dt = 0) {
       const fraction = geometry();
       const label = `${Math.round(fraction * 100)}%`;
-      const fontSize = Math.min(72, width * .174, height * .175);
-      const baseline = clamp(Math.round(line[Math.round(count * .225)] * height + fontSize * .56), height * .30, height - 82);
+      const top = Math.max(6, labelTop), bottom = Math.min(height - 6, labelBottom);
+      const fontSize = Math.max(1, Math.min(76, width * .183, (bottom - top) * .75));
+      // Reserve room for the descent and its refracted image at both extremes.
+      const baseline = clamp(Math.round(waterY(width * .18) + fontSize * .58),
+                             top + fontSize * .80, bottom - fontSize * .28);
+      if (dt > 0) advanceSpray(dt);
       const inkChanged = label !== previousLabel || baseline !== previousLabelY;
       if (inkChanged) {
         text.setTransform(scale, 0, 0, scale, 0, 0);
         text.clearRect(0, 0, width, height);
         text.font = `400 ${fontSize}px system-ui`;
-        text.letterSpacing = '-.06em';
+        text.letterSpacing = `${-fontSize * .06}px`;
         text.fillStyle = '#ffffff';
-        text.fillText(label, width * .068, baseline);
+        text.fillText(label, width * .058, baseline);
         previousLabel = label;
         previousLabelY = baseline;
       }
@@ -294,6 +408,7 @@
         air.addColorStop(1, '#326879');
         fallback.fillStyle = air;
         fallback.fillRect(0, 0, width, height);
+        fallback.drawImage(ink, 0, 0, width, height);
         fallback.beginPath();
         line.forEach((value, i) => fallback.lineTo(i * width / (count - 1), value * height));
         fallback.lineTo(width, height);
@@ -303,8 +418,31 @@
         water.addColorStop(1, '#548795');
         fallback.fillStyle = water;
         fallback.fill();
-        fallback.drawImage(ink, 0, 0, width, height);
+        fallback.save();
+        fallback.clip();
+        if (reduced) fallback.drawImage(ink, 0, 0, width, height);
+        else {
+          // Project narrow strips of the same ink mask around the local waterline.
+          const endX = Math.min(width, width*.058 + fontSize*3);
+          for (let x = 0; x < endX; x += 3) {
+            const rim = waterY(x + 1.5);
+            const slope = (waterY(x + 3) - waterY(x)) / 3;
+            const strength = Math.exp(-Math.abs(baseline - fontSize*.35 - rim) / 45);
+            const stretch = 1 + .68 * strength;
+            const sourceX = clamp(x + slope * 6 * strength, 0, width - 3);
+            fallback.drawImage(ink, sourceX*scale, 0, 3*scale, ink.height,
+                               x, rim*(1-stretch), 3, height*stretch);
+          }
+        }
+        fallback.restore();
       }
+      const hasSpray = drops.length > 0 || edges.some(edge => edge.age < .55 && edge.energy > 0);
+      if (fallback && (hasSpray || sprayWasVisible)) {
+        fallback.setTransform(scale, 0, 0, scale, 0, 0);
+        if (renderer) fallback.clearRect(0, 0, width, height);
+        if (hasSpray) drawSpray(fallback);
+      }
+      sprayWasVisible = hasSpray;
     }
 
     function contextLost(event) {
@@ -317,6 +455,7 @@
 
     function contextRestored() {
       connectRenderer();
+      fallback?.clearRect(0, 0, width, height);
       previousLabel = '';
       draw();
     }
@@ -331,7 +470,8 @@
     function tick(now) {
       frame = 0;
       if (!active || reduced) return;
-      accumulator += last ? Math.min(.045, (now - last) / 1000) : step;
+      const dt = last ? Math.min(.045, (now - last) / 1000) : step;
+      accumulator += dt;
       last = now;
       let activity = 1;
       while (accumulator >= step) {
@@ -339,8 +479,8 @@
         accumulator -= step;
         clock += step;
       }
-      draw();
-      if (activity > .00022) request();
+      draw(dt);
+      if (activity > .00022 || sprayWasVisible) request();
       else last = accumulator = 0;
     }
 
@@ -351,6 +491,7 @@
       canvas.width = ink.width = backup.width = Math.round(width * scale);
       canvas.height = ink.height = backup.height = Math.round(height * scale);
       previousLabel = '';
+      for (const edge of edges) edge.previousY = NaN;
       draw();
     });
     resize.observe(canvas);
@@ -428,6 +569,12 @@
     canvas.addEventListener('lostpointercapture', endGesture, events);
 
     return {
+      setLabelBounds(top, bottom) {
+        labelTop = top;
+        labelBottom = bottom;
+        previousLabel = '';
+        draw();
+      },
       onInteract(handler) { onInteract = handler; },
       setFill(value) {
         const nextFill = clamp(value, 0, 1);
@@ -453,6 +600,8 @@
         tilt = tiltSpeed = levelSpeed = impact = last = accumulator = 0;
         gesture = undefined;
         pull = pullTarget = pullSpeed = 0;
+        drops.length = 0;
+        edges.forEach(edge => { edge.age = 2; edge.energy = 0; edge.previousY = NaN; });
         wave.fill(0);
         speed.fill(0);
         cancelAnimationFrame(frame);

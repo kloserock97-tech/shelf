@@ -1,19 +1,29 @@
 * { box-sizing: border-box; }
-body { margin: 0; background: #ebebf4; font-family: system-ui, sans-serif; }
-.water { width: min(100%, 430px); margin: auto; min-height: 100svh; background: #ebebf4; color: #0b3236; }
-.water--panel { position: relative; height: clamp(380px, 72svh, 645px); background: #062638; color: #f2fffb; isolation: isolate; overflow: hidden; }
+body { margin: 0; background: #edeaf2; font-family: system-ui, sans-serif; }
+.water { width: min(100%, 430px); margin: auto; min-height: 100svh; background: #edeaf2; color: #28232e; container-type: inline-size; }
+.water--panel { position: relative; height: clamp(398px, 76svh, 685px); background: #062638; color: #f2fffb; isolation: isolate; overflow: hidden; }
 .water--panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .water--panel canvas:focus-visible { outline: 2px solid #c6ffdd; outline-offset: -3px; }
-.water--head, .water--actions { position: absolute; inset-inline: 24px; pointer-events: none; }
-.water--head { top: clamp(42px, 9svh, 82px); }
-.water--head h1 { margin: 0 0 6px; font-size: 32px; font-weight: 510; letter-spacing: -.055em; }
-.water--head p { margin: 0; color: #aac9d7; font-size: 17px; font-variant-numeric: tabular-nums; }
-.water--actions { bottom: 30px; display: flex; gap: 8px; }
-.water button { pointer-events: auto; min-height: 44px; padding: 0 13px; border: 1px solid #dcffec55; border-radius: 999px; background: #07313be8; color: #f5fffd; font: 550 13px system-ui, sans-serif; cursor: pointer; }
-.water button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-.water .water--motion { margin-left: auto; background: #f5ed69; color: #0c2a36; border-color: transparent; }
-.water button:disabled { opacity: .6; cursor: default; }
-.water--history { position: relative; margin-top: -14px; border-radius: 18px 18px 0 0; background: #ebebf4; padding: 23px 24px 18px; }
-.water--history h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -.04em; }
-.water--history p { margin: 0 0 11px; color: #395858; font-size: 13px; }
-.water--history button { background: transparent; color: #153e40; border-color: #89aaa5; }
+.water--head, .water--actions { position: absolute; inset-inline: 5.8%; pointer-events: none; }
+.water--head { top: clamp(32px, 8svh, 76px); font-size: clamp(25px, 9cqw, 39px); line-height: 1.04; letter-spacing: -.055em; }
+.water--head h1, .water--head p { margin: 0; font: inherit; }
+.water--head h1 { font-weight: 515; }
+.water--head p { color: #a3c7d5; font-weight: 390; }
+.water--head strong { color: #f2fbff; font-weight: 470; }
+.water--head .unit { display: block; }
+.water--actions { bottom: 26px; display: flex; align-items: center; gap: clamp(5px, 2cqw, 11px); }
+.water button { cursor: pointer; min-height: 44px; color: inherit; font: 530 13px system-ui,sans-serif; }
+.water button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.water button:disabled { opacity: .55; cursor: default; }
+.water--actions button { pointer-events: auto; padding: 0; border: 0; background: transparent; color: white; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.water--actions .plus { display: grid; place-items: center; border-radius: 50%; width: clamp(30px,9cqw,39px); aspect-ratio: 1; background: #082f43b8; font-size: 17px; font-weight: 400; }
+.water--actions [data-custom] { margin-left: auto; border-radius: 26px; background: #f2e74c; color: #252a1c; padding-inline: clamp(13px,4cqw,21px); }
+.water--history { position: relative; margin-top: -14px; border-radius: 28px 28px 0 0; background: #edeaf2; padding: 22px 5.8%; }
+.water--history h2 { margin: 0 0 14px; font-size: clamp(28px,9cqw,39px); font-weight: 480; line-height: 1.1; letter-spacing: -.06em; }
+.water--history p { margin: 0 0 12px; color: #544e59; font-size: 14px; }
+.water--history button, .water dialog button { border: 1px solid #c9c5cf; border-radius: 24px; background: transparent; padding: 0 12px; }
+.water--history button[aria-pressed="true"] { background: #d7ebe8; }
+.water dialog { width: min(300px,90%); border: 0; border-radius: 20px; padding: 20px; color: #28232e; background: #f6f4f8; }
+.water dialog::backdrop { background: #09223470; }
+.water dialog input { width: 100%; padding: 10px; font: inherit; margin: 8px 0 14px; }
+.water--history button { margin: 0 0 6px; }

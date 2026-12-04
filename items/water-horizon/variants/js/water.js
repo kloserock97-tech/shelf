@@ -7,29 +7,39 @@ export function mountWaterHorizon(container) {
     <article class="water">
       <section class="water--panel" aria-label="Hydration">
         <canvas tabindex="0" aria-label="Water surface. Tap or pull near the water at either wall. Drag in the center or use the arrow keys to tilt."></canvas>
-        <header class="water--head"><h1>Water</h1><p role="status"></p></header>
+        <header class="water--head"><h1>Water</h1><p role="status">today: <strong></strong> of 2,000 <span class="unit">ml</span></p></header>
         <div class="water--actions">
-          <button type="button" data-add="150">+ 150 ml</button>
-          <button type="button" data-add="250">+ 250 ml</button>
-          <button type="button" class="water--motion" aria-pressed="false">Enable tilt</button>
+          <button type="button" data-add="150" aria-label="+ 150 ml"><span class="plus" aria-hidden="true">+</span>150 ml</button>
+          <button type="button" data-add="250" aria-label="+ 250 ml"><span class="plus" aria-hidden="true">+</span>250 ml</button>
+          <button type="button" data-custom>Custom</button>
         </div>
       </section>
       <section class="water--history">
         <h2>Today</h2><p role="status">No additions in this session</p>
         <p class="water--hint">Touch the waterline at either wall and pull.</p>
+        <button type="button" class="water--motion" aria-pressed="false">Enable tilt</button>
+        <button type="button" data-camera aria-pressed="false" title="Use the camera to measure laptop tilt locally">Camera tilt</button>
         <button type="button" data-rock>Rock water</button>
         <button type="button" data-reset>Reset demo</button>
       </section>
+      <dialog aria-label="Custom amount"><form method="dialog">
+        <label>Amount in ml<input type="number" min="1" max="2000" step="1" required></label>
+        <button type="submit">Add water</button> <button type="button" data-cancel>Cancel</button>
+      </form></dialog>
     </article>`;
 
   const canvas = container.querySelector('canvas');
   const panel = canvas.parentElement;
   const motion = container.querySelector('.water--motion');
   const rock = container.querySelector('[data-rock]');
-  const status = container.querySelector('.water--head p');
+  const status = container.querySelector('.water--head strong');
   const history = container.querySelector('.water--history p');
   const add = [...container.querySelectorAll('[data-add]')];
 
+  const custom = container.querySelector('[data-custom]');
+  const dialog = container.querySelector('dialog');
+  const input = dialog.querySelector('input');
+  const hint = container.querySelector('.water--hint');
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
@@ -38,27 +48,50 @@ export function mountWaterHorizon(container) {
   let amount = start;
   let manualUntil = 0, manualTimer = 0, rockFrame = 0;
   let sensorTilt = 0, sensorForce = 0, sensorLight = 0, orientationTime = -Infinity;
+  const desktopInput = matchMedia('(pointer: fine)');
+  let gravitySensor, neutralX, lastMotionTime = -Infinity;
+  const camera = container.querySelector('[data-camera]');
+  camera.hidden = !navigator.mediaDevices?.getUserMedia;
+  let cameraSession;
+  const defaultHint = hint.textContent;
   let enabled = false, visible = true, motionAttempt = 0;
 
   function updateAmount(next) {
     amount = clamp(next, 0, goal);
     surface.setFill(amount / goal);
-    status.textContent = `${locale.format(amount)} of ${locale.format(goal)} ml · ${Math.round(100 * amount / goal)}%`;
+    status.textContent = locale.format(amount);
+    custom.disabled = amount >= goal;
     add.forEach(button => { button.disabled = amount >= goal; });
   }
 
+  // Keep the optical image inside the measured gap even at full volume or text zoom.
+  const header = container.querySelector('.water--head');
+  const actions = container.querySelector('.water--actions');
+  const layout = new ResizeObserver(() => {
+    surface.setLabelBounds(header.offsetTop + header.offsetHeight + 12, actions.offsetTop - 8);
+  });
+  [header, actions, panel].forEach(element => layout.observe(element));
+
   function restoreSensor() {
-    surface.setMotion(enabled ? sensorTilt : 0, enabled ? sensorForce : 0, enabled ? sensorLight : 0);
+    surface.setMotion(enabled || cameraSession ? sensorTilt : 0, enabled ? sensorForce : 0, enabled ? sensorLight : 0);
   }
 
   function updateGravity(x, y, push = 0, incidence = 0) {
     if (![x, y, push].every(Number.isFinite)) return;
     const uprightness = clamp((Math.hypot(x, y) - .12) / .35, 0, 1);
-    sensorTilt = clamp(-x / Math.max(.36, y), -1.65, 1.65) * uprightness;
+    // Laptop sensors usually sit in the base, nearly parallel to the desk.
+    // Calibrate its roll against gravity instead of suppressing flat readings.
+    if (desktopInput.matches) {
+      neutralX ??= x;
+      sensorTilt = clamp((neutralX - x) * 2.9, -1.65, 1.65);
+    } else sensorTilt = clamp(-x / Math.max(.36, y), -1.65, 1.65) * uprightness;
     sensorForce = clamp(push, -1, 1);
     sensorLight = incidence;
     clearTimeout(motionAttempt);
-    motion.textContent = 'Tilt on';
+    if (motion.textContent !== 'Tilt on') {
+      motion.textContent = 'Tilt on';
+      hint.textContent = 'Tilt your device left or right to move the water.';
+    }
     if (performance.now() >= manualUntil) restoreSensor();
   }
 
@@ -70,11 +103,14 @@ export function mountWaterHorizon(container) {
   function onMotion(event) {
     const raw = event.accelerationIncludingGravity;
     const linear = event.acceleration;
-    if (![raw?.x, raw?.y, linear?.x, linear?.y].every(Number.isFinite)) return;
-    const [x, y] = rotate((linear.x - raw.x) / 9.81, (raw.y - linear.y) / 9.81);
-    const [push] = rotate(linear.x / 9.81, -linear.y / 9.81);
+    if (![raw?.x, raw?.y].every(Number.isFinite)) return;
+    lastMotionTime = performance.now();
+    const ax = Number.isFinite(linear?.x) ? linear.x : 0;
+    const ay = Number.isFinite(linear?.y) ? linear.y : 0;
+    const [x, y] = rotate((ax - raw.x) / 9.81, (raw.y - ay) / 9.81);
+    const [push] = rotate(ax / 9.81, -ay / 9.81);
     sensorForce = clamp(push, -1, 1);
-    if (performance.now() - orientationTime >= 300) updateGravity(x, y, push);
+    if (lastMotionTime - orientationTime >= 300) updateGravity(x, y, push, (raw.z || 0) / 9.81);
   }
 
   function onOrientation(event) {
@@ -89,6 +125,11 @@ export function mountWaterHorizon(container) {
     clearTimeout(motionAttempt);
     removeEventListener('devicemotion', onMotion);
     removeEventListener('deviceorientation', onOrientation);
+    gravitySensor?.stop();
+    gravitySensor = undefined;
+    neutralX = undefined;
+    hint.textContent = defaultHint;
+    lastMotionTime = -Infinity;
     enabled = false;
     sensorTilt = sensorForce = sensorLight = 0;
     orientationTime = -Infinity;
@@ -97,7 +138,43 @@ export function mountWaterHorizon(container) {
     restoreSensor();
   }
 
+  function stopCamera() {
+    cameraSession?.abort();
+    cameraSession = undefined;
+    camera.textContent = 'Camera tilt';
+    camera.setAttribute('aria-pressed','false');
+    hint.textContent = defaultHint;
+    sensorTilt = 0;
+    restoreSensor();
+  }
+  camera.addEventListener('click', async () => {
+    if (cameraSession) return stopCamera();
+    stopMotion();
+    const session = new AbortController();
+    cameraSession = session;
+    camera.textContent = 'Stop camera';
+    camera.setAttribute('aria-pressed','true');
+    hint.textContent = 'Keep the laptop level and allow camera access to calibrate.';
+    try {
+      const {startCameraRoll} = await import('./camera-roll.js');
+      if (session.signal.aborted) return;
+      await startCameraRoll(value => {
+        sensorTilt = clamp(value,-1.65,1.65);
+        if (performance.now() >= manualUntil) restoreSensor();
+      }, state => {
+        if (state === 'ended') return stopCamera();
+        const message = state === 'tracking' ? 'Tilt the laptop left or right. Camera processing stays on this device.'
+          : 'Keep a textured, still background in view. Return the laptop to its starting angle to recover tracking.';
+        if (hint.textContent !== message) hint.textContent = message;
+      }, session.signal);
+    } catch {
+      if (session.signal.aborted) return;
+      stopCamera();
+      hint.textContent = 'Camera unavailable. Drag the water or use the arrow keys.';
+    }
+  }, options);
   motion.addEventListener('click', async () => {
+    if (cameraSession) stopCamera();
     if (enabled) return stopMotion();
     motion.disabled = true;
     const sources = [[window.DeviceMotionEvent, 'devicemotion', onMotion], [window.DeviceOrientationEvent, 'deviceorientation', onOrientation]];
@@ -105,25 +182,51 @@ export function mountWaterHorizon(container) {
       try { return !!api && (!api.requestPermission || (await api.requestPermission()) === 'granted'); }
       catch { return false; }
     }));
-    if (options.signal.aborted) return;
+    if (options.signal.aborted || media.matches || cameraSession) { motion.disabled = media.matches; return; }
     sources.forEach(([, type, handler], index) => {
       if (allowed[index]) addEventListener(type, handler, options);
     });
-    enabled = allowed.some(Boolean);
+    // Some laptop browsers expose gravity through Generic Sensor only.
+    try {
+      if (window.GravitySensor || window.Accelerometer) {
+        const Sensor = window.GravitySensor || window.Accelerometer;
+        const sensor = new Sensor({ frequency: 30 });
+        sensor.onreading = () => {
+          if (sensor !== gravitySensor || ![sensor.x, sensor.y, sensor.z].every(Number.isFinite)) return;
+          if (performance.now() - Math.max(orientationTime, lastMotionTime) < 500) return;
+          updateGravity(...rotate(-sensor.x / 9.81, sensor.y / 9.81), 0, sensor.z / 9.81);
+        };
+        sensor.onerror = () => { sensor.stop(); };
+        sensor.start();
+        gravitySensor = sensor;
+      }
+    } catch { /* Other permitted sources can still supply tilt. */ }
+    enabled = allowed.some(Boolean) || !!gravitySensor;
     motion.setAttribute('aria-pressed', String(enabled));
-    motion.textContent = enabled ? 'Waiting for tilt…' : 'Drag to tilt';
+    motion.textContent = enabled ? 'Waiting for tilt…' : 'Retry sensor';
     motion.disabled = media.matches;
+    const noReadings = camera.hidden ? 'No tilt readings. Drag the water or use the arrow keys.' : 'No tilt readings from this browser. Use Camera tilt or drag the water.';
+    if (!enabled) hint.textContent = noReadings;
     if (enabled) motionAttempt = setTimeout(() => {
       stopMotion();
-      motion.textContent = 'Drag to tilt';
-    }, 1600);
+      motion.textContent = 'Retry sensor';
+      hint.textContent = noReadings;
+    }, 3500);
   }, options);
 
-  add.forEach(button => button.addEventListener('click', () => {
+  function addWater(value) {
     const previous = amount;
-    updateAmount(amount + Number(button.dataset.add));
+    updateAmount(amount + value);
     history.textContent = `Last added · +${amount - previous} ml`;
-  }, options));
+  }
+  add.forEach(button => button.addEventListener('click', () => addWater(Number(button.dataset.add)), options));
+  custom.addEventListener('click', () => {
+    input.max = String(goal - amount);
+    input.value = '';
+    dialog.showModal();
+  }, options);
+  dialog.querySelector('form').addEventListener('submit', () => addWater(input.valueAsNumber), options);
+  dialog.querySelector('[data-cancel]').addEventListener('click', () => dialog.close(), options);
 
   container.querySelector('[data-reset]').addEventListener('click', () => {
     updateAmount(start);
@@ -166,7 +269,11 @@ export function mountWaterHorizon(container) {
     manualTimer = setTimeout(restoreSensor, 1400);
   }, options);
 
-  const refreshVisibility = () => surface.setActive(visible && !document.hidden);
+  const refreshVisibility = () => {
+    surface.setActive(visible && !document.hidden);
+    if (document.hidden && cameraSession) stopCamera();
+  };
+  window.addEventListener('pagehide', () => { if (cameraSession) stopCamera(); }, options);
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     refreshVisibility();
@@ -175,11 +282,13 @@ export function mountWaterHorizon(container) {
   document.addEventListener('visibilitychange', refreshVisibility, options);
   const reduce = () => {
     if (media.matches) {
+      stopCamera();
       stopMotion();
       manualUntil = 0;
       clearTimeout(manualTimer);
       cancelAnimationFrame(rockFrame);
     }
+    camera.disabled = media.matches;
     rock.disabled = media.matches;
     motion.disabled = media.matches;
     surface.setReduced(media.matches);
@@ -190,6 +299,9 @@ export function mountWaterHorizon(container) {
   return () => {
     listeners.abort();
     visibility.disconnect();
+    layout.disconnect();
+    stopCamera();
+    stopMotion();
     clearTimeout(motionAttempt);
     clearTimeout(manualTimer);
     cancelAnimationFrame(rockFrame);
