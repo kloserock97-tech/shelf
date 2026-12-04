@@ -76,8 +76,14 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   const inlineSwitch = page.frameLocator('#grid [data-slug="spring-toggle"] [data-ready] .sh-card__frame').getByRole('switch');
   await inlineSwitch.waitFor();
   await page.waitForFunction(() => document.querySelector('#grid [data-slug="spring-toggle"] iframe')?.contentDocument?.querySelector('[role="switch"]')?.getAttribute('aria-checked') === 'false');
-  const checked = await inlineSwitch.getAttribute('aria-checked');
+  await inlineSwitch.evaluate((element) => {
+    element.addEventListener('pointerdown', () => {
+      element.dataset.beforeTestClick = element.getAttribute('aria-checked');
+    }, { capture: true, once: true });
+  });
   await inlineSwitch.click();
+  const checked = await inlineSwitch.getAttribute('data-before-test-click');
+  check(checked !== null, 'the inline switch did not receive the click');
   check((await inlineSwitch.getAttribute('aria-checked')) !== checked, 'Spring Toggle does not respond inside the card');
   check(await page.locator('#quicklook').isHidden(), 'clicking the inline demo opens Quick Look');
   const toggleCard = page.locator('#grid [data-slug="spring-toggle"]');
@@ -106,9 +112,10 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   check((await page.locator('#ql-pos').textContent())?.startsWith('2'), 'the arrow in Quick Look does not step to the next item');
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(200);
+  await page.evaluate(() => navigator.clipboard.writeText(''));
   await page.keyboard.press('p');
-  await page.waitForTimeout(300);
-  check((await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))).startsWith('You are helping me reuse'), 'P in Quick Look does not copy the prompt');
+  await page.waitForFunction(() => navigator.clipboard.readText().then((text) => text.startsWith('You are helping me reuse')), null, { timeout: 8000 })
+    .catch(() => check(false, 'P in Quick Look does not copy the prompt'));
   await page.keyboard.press('Escape');
   check(await page.locator('#quicklook').isHidden(), 'Esc does not close Quick Look');
   check(await page.locator('#grid').evaluate((grid) => !grid.inert), 'closing Quick Look does not restore the grid');
