@@ -5,6 +5,7 @@ import { cleanSvg } from '../lib/svg';
 import { t, langOf, type Key } from '../lib/i18n';
 import { initLibrary, type LibApi } from './library';
 import { initInlinePreviews } from './inline-previews';
+import { showPreviewSize, syncPreviewTheme, togglePreviewTheme } from './preview-tools';
 import { initFinder, type FinderAction, type FinderApi, type FinderIcon } from './finder';
 import { initFace } from './face';
 import { expandQuery, processTerm } from '../lib/synonyms';
@@ -116,6 +117,7 @@ function applyTheme(t: string) {
   if (t === 'light' || t === 'dark') html.dataset.theme = t;
   else delete html.dataset.theme;
   themeSeg?.select(t === 'light' ? 1 : t === 'dark' ? 2 : 0, false);
+  $$('[data-preview-surface]').filter((surface) => !surface.querySelector('[data-preview-tools]')?.hasAttribute('hidden')).forEach(syncPreviewTheme);
 }
 function setTheme(t: string, announce = true) {
   store.set('shelf:theme', t);
@@ -514,12 +516,10 @@ function initGrid(grid: HTMLElement) {
   // filter, sort, the URL and the empty state live in library.ts
   libApi = initLibrary(grid, { lang: L, tr, index: BY_SLUG, find, store, favs, narrow });
   gridApi = { apply: libApi.apply, visible: libApi.visible };
-  initInlinePreviews(grid, reduceMotion);
+  initInlinePreviews(grid, reduceMotion, openGridCard);
 
-  if (location.hash.length > 1) {
-    const slug = decodeURIComponent(location.hash.slice(1));
-    if (bySlug.has(slug)) openQuickLook(slug);
-  }
+  const slug = cardHash();
+  if (bySlug.has(slug)) openQuickLook(slug, null, true);
 }
 
 /* ---------- keyboard selection in the grid ---------- */
@@ -561,20 +561,45 @@ function currentCard(): HTMLElement | null {
 const ql = $('#quicklook');
 let qlSlug = '';
 let qlReturn: HTMLElement | null = null;
+const qlStage = $('#ql-stage')!;
+const qlViewport = $('#ql-viewport')!;
+function cardHash() {
+  try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; }
+}
+const cardAddress = (slug: string) => `${location.pathname}${location.search}#${encodeURIComponent(slug)}`;
+const cardPreview = (slug: string) => $(`#grid [data-slug="${CSS.escape(slug)}"] [data-inline-preview]`);
+function openGridCard(card: HTMLElement) {
+  if (card.dataset.slug) openQuickLook(card.dataset.slug, $('.sh-card__title', card));
+}
+
+if (qlViewport) new ResizeObserver(() => {
+  if (!ql?.hidden && qlViewport.querySelector('iframe')) showPreviewSize(qlStage, qlViewport.clientWidth, qlViewport.clientHeight);
+}).observe(qlViewport);
+
 function lockScroll(on: boolean) {
   document.documentElement.style.overflow = on ? 'hidden' : '';
   const catalogue = $('#grid');
   if (catalogue) catalogue.inert = on;
 }
-function openQuickLook(slug: string) {
+function openQuickLook(slug: string, trigger: HTMLElement | null = null, fromHistory = false) {
   if (!ql) return;
-  if (!BY_SLUG.has(slug)) { if (!INDEX.length) void indexReady.then(() => { if (BY_SLUG.has(slug)) openQuickLook(slug); }); return; }
-  qlReturn = document.activeElement as HTMLElement | null;
+  if (!BY_SLUG.has(slug)) {
+    if (!INDEX.length) void indexReady.then(() => {
+      if (BY_SLUG.has(slug) && (!fromHistory || cardHash() === slug)) openQuickLook(slug, trigger, fromHistory);
+    });
+    return;
+  }
+  const opening = ql.hidden;
+  if (opening) qlReturn = trigger ?? document.activeElement as HTMLElement | null;
+  if (!opening && qlSlug === slug) return;
   showQuickLook(slug);
   ql.hidden = false;
   lockScroll(true);
-  history.replaceState(history.state, '', `${location.pathname}${location.search}#${encodeURIComponent(slug)}`);
-  $<HTMLElement>('#ql-open')?.focus({ preventScroll: true });
+  if (!fromHistory) {
+    if (opening) history.pushState({ ...history.state, shelfCard: true }, '', cardAddress(slug));
+    else history.replaceState(history.state, '', cardAddress(slug));
+  }
+  $('[data-action="ql-close"]', ql)?.focus({ preventScroll: true });
 }
 function showQuickLook(slug: string) {
   const e = BY_SLUG.get(slug);
@@ -587,12 +612,18 @@ function showQuickLook(slug: string) {
   renderFavs();
   syncQlNav();
   void qlPrompt(slug); // fetched ahead, so the copy happens inside the click
+  const codeBtn = $<HTMLButtonElement>('[data-card-copy="code"]', ql);
+  if (codeBtn) codeBtn.hidden = !e.variants?.length;
   const open = $<HTMLAnchorElement>('#ql-open')!;
   open.href = e.url;
   const demoLink = $<HTMLAnchorElement>('#ql-demo')!;
   demoLink.hidden = !e.demo;
   if (e.demo) demoLink.href = e.demo;
-  const stage = $('#ql-stage')!;
+  const stage = qlStage;
+  const theme = cardPreview(slug)?.dataset.previewTheme;
+  if (theme) stage.dataset.previewTheme = theme; else delete stage.dataset.previewTheme;
+  const tools = $('[data-preview-tools]', stage);
+  if (tools) tools.hidden = true;
   if (!e.external && e.bg !== 'auto') stage.dataset.bg = e.bg;
   else if (e.external) stage.dataset.bg = 'dark';
   else delete stage.dataset.bg;
@@ -604,7 +635,7 @@ function showQuickLook(slug: string) {
   const showPoster = Boolean(e.poster && (e.external || !e.demo));
   poster.hidden = !showPoster;
   if (showPoster) poster.src = e.poster!;
-  const viewport = $('#ql-viewport')!;
+  const viewport = qlViewport;
   viewport.querySelector('iframe')?.remove();
   const status = $('#ql-status')!;
   status.hidden = !e.demo;
@@ -614,8 +645,10 @@ function showQuickLook(slug: string) {
     frame.title = tr('liveDemo', { title: e.title });
     frame.allow = 'fullscreen; clipboard-write; xr-spatial-tracking; autoplay';
     frame.addEventListener('load', () => {
+      if (!frame.isConnected) return;
       frame.classList.add('is-ready');
       status.hidden = true;
+      showPreviewSize(stage, viewport.clientWidth, viewport.clientHeight);
       frame.contentDocument?.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) closeQuickLook();
       });
@@ -641,7 +674,7 @@ function stepQuickLook(dir: number, from?: HTMLElement) {
   if (i < 0 || list.length < 2) return;
   const next = list[(i + dir + list.length) % list.length];
   showQuickLook(next);
-  history.replaceState(history.state, '', `${location.pathname}${location.search}#${encodeURIComponent(next)}`);
+  history.replaceState(history.state, '', cardAddress(next));
   selectCard((gridApi?.visible() ?? []).findIndex((c) => c.dataset.slug === next));
   // Keep keyboard navigation in the sheet while marking the matching card in the catalogue.
   (from ?? $<HTMLElement>('#ql-open'))?.focus();
@@ -649,28 +682,41 @@ function stepQuickLook(dir: number, from?: HTMLElement) {
 // The prompt comes from its static file (/prompts/<slug>.<variant>.txt), for the code variant you last picked on an
 // item page if this piece has it. Fetched when the sheet shows the piece, so P copies at once.
 const promptCache = new Map<string, Promise<string | null>>();
+function variantFile(slug: string) {
+  const variant = store.get('shelf:variant');
+  return `${slug}${variant && BY_SLUG.get(slug)?.variants?.includes(variant) ? `.${variant}` : ''}.txt`;
+}
 function qlPrompt(slug: string) {
-  const e = BY_SLUG.get(slug);
-  const v = store.get('shelf:variant');
-  const file = `${slug}${v && e?.variants?.includes(v) ? `.${v}` : ''}.txt`;
+  const file = variantFile(slug);
   if (!promptCache.has(file)) {
     promptCache.set(file, fetch(`${BASE}prompts/${file}`).then((r) => (r.ok ? r.text() : null)).catch(() => null));
   }
   return promptCache.get(file)!;
 }
-async function copyQlPrompt() {
-  const text = await qlPrompt(qlSlug);
-  if (text) copyFrom($('#ql-prompt'), text.trimEnd(), tr('promptCopied'));
+async function copyCardAction(slug: string, action: string, button: HTMLElement | null) {
+  if (!BY_SLUG.has(slug)) await indexReady;
+  const code = action === 'code';
+  const text = code
+    ? await fetch(`${BASE}snippets/${variantFile(slug)}`).then((r) => r.ok ? r.text() : null).catch(() => null)
+    : await qlPrompt(slug);
+  if (text) await copyFrom(button, text.trimEnd(), tr(code ? 'codeCopied' : 'promptCopied'));
   else toast(tr('copyFail', { keys: isMac ? '⌘C' : 'Ctrl+C' }), false);
 }
-function closeQuickLook() {
+function closeQuickLook(fromHistory = false) {
   if (!ql || ql.hidden) return;
+  const back = !fromHistory && history.state?.shelfCard;
   ql.hidden = true;
-  $('#ql-viewport')?.querySelector('iframe')?.remove(); // frees the WebGL context
+  qlViewport.querySelector('iframe')?.remove(); // frees the WebGL context
   lockScroll(false);
-  history.replaceState(history.state, '', `${location.pathname}${location.search}`);
-  qlReturn?.focus?.();
+  qlReturn?.focus({ preventScroll: true });
+  if (back) history.back();
+  else if (!fromHistory) history.replaceState(history.state, '', `${location.pathname}${location.search}`);
 }
+addEventListener('popstate', () => {
+  const slug = cardHash();
+  if (BY_SLUG.has(slug)) openQuickLook(slug, null, true);
+  else closeQuickLook(true);
+});
 
 /* ---------- ⌘K: search, after Mobbin's search bar (finder.ts) ---------- */
 const pal = $('#palette');
@@ -938,8 +984,20 @@ document.addEventListener('click', (e) => {
   if (fav) { e.preventDefault(); toggleFav(fav.dataset.fav!); return; }
   const copy = t.closest<HTMLElement>('[data-copy]');
   if (copy) { copyFrom(copy, copy.dataset.copy ?? '', copy.dataset.toast ?? tr('copied')); return; }
-  const look = t.closest<HTMLElement>('[data-quicklook]');
-  if (look) { openQuickLook(look.dataset.quicklook!); return; }
+  const cardCopy = t.closest<HTMLElement>('[data-card-copy]');
+  if (cardCopy) {
+    const slug = cardCopy.closest<HTMLElement>('.sh-card')?.dataset.slug ?? qlSlug;
+    if (slug) void copyCardAction(slug, cardCopy.dataset.cardCopy!, cardCopy);
+    return;
+  }
+  const look = t.closest<HTMLElement>('[data-card-open]');
+  if (look && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    openQuickLook(look.dataset.cardOpen!, look);
+    return;
+  }
+  const card = t.closest<HTMLElement>('.sh-card');
+  if (card && !t.closest('a, button, input, select, textarea, iframe') && !window.getSelection()?.toString()) { openGridCard(card); return; }
   const target = t.closest<HTMLElement>('[data-action]');
   const action = target?.dataset.action;
   if (action === 'theme') cycleTheme();
@@ -948,11 +1006,18 @@ document.addEventListener('click', (e) => {
   else if (action === 'palette') { if (narrow.matches) setSheet(false); openPalette(''); }
   else if (action === 'profile-menu') { if (menu?.hidden) openMenu(); else closeMenu(); }
   else if (action === 'section-toggle' && target) toggleSection(target);
+  else if (action === 'preview-theme') {
+    const surface = target?.closest<HTMLElement>('[data-preview-surface]');
+    if (surface) {
+      togglePreviewTheme(surface);
+      const counterpart = surface === qlStage ? cardPreview(qlSlug) : null;
+      if (counterpart) { counterpart.dataset.previewTheme = surface.dataset.previewTheme; syncPreviewTheme(counterpart); }
+    }
+  }
   else if (action === 'shortcuts') openShortcuts();
   else if (action === 'shortcuts-close') closeShortcuts();
   else if (action === 'ql-close') closeQuickLook();
   else if ((action === 'ql-prev' || action === 'ql-next') && target) stepQuickLook(action === 'ql-next' ? 1 : -1, target);
-  else if (t.closest('#ql-prompt')) void copyQlPrompt();
 });
 shortcuts?.addEventListener('click', (e) => { if (e.target === shortcuts) closeShortcuts(); });
 
@@ -1045,7 +1110,7 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === 'ArrowRight') { e.preventDefault(); stepQuickLook(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); stepQuickLook(-1); }
     else if (!mod && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFav(qlSlug); }
-    else if (!mod && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); void copyQlPrompt(); }
+    else if (!mod && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); void copyCardAction(qlSlug, 'codex', $('[data-card-copy="codex"]', ql)); }
     return;
   }
   if (isTyping(e.target)) {

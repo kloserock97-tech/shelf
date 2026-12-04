@@ -54,7 +54,7 @@ const n = items.length;
 
     {groups.map((g) => (
       <section class="sh-sb__group" data-section={g.id}>
-        <button class="sh-sb__heading" type="button" aria-expanded="true" aria-controls={`sidebar-${g.id}`} data-action="section-toggle"><span class="sh-sb__label">{groupLabel(g, lang)}</span><Icon name="ChevronDown" class="sh-sb__chev" /></button>
+        <button class="sh-sb__heading" type="button" aria-expanded="true" aria-controls={`sidebar-${g.id}`} data-action="section-toggle"><span class="sh-sb__label">{groupLabel(g, lang)}</span></button>
         <div class="sh-sb__list" id={`sidebar-${g.id}`}>
           <div>
             {g.types.map((ty) => (
@@ -69,7 +69,7 @@ const n = items.length;
 
     {collections.length > 0 && (
       <section class="sh-sb__group" data-section="collections">
-        <button class="sh-sb__heading" type="button" aria-expanded="true" aria-controls="sidebar-collections" data-action="section-toggle"><span class="sh-sb__label">{t(lang, 'collections')}</span><Icon name="ChevronDown" class="sh-sb__chev" /></button>
+        <button class="sh-sb__heading" type="button" aria-expanded="true" aria-controls="sidebar-collections" data-action="section-toggle"><span class="sh-sb__label">{t(lang, 'collections')}</span></button>
         <div class="sh-sb__list" id="sidebar-collections">
           <div>
             {collections.map((c) => (

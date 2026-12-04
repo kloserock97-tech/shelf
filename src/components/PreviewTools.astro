@@ -1,0 +1,12 @@
+---
+import Icon from './Icon.astro';
+import { t, type Lang } from '../lib/i18n';
+
+const { lang } = Astro.props as { lang: Lang };
+---
+<div class="sh-preview-tools" hidden data-preview-tools>
+  <span class="sh-preview-tools__size" data-preview-size title={t(lang, 'previewViewport')}></span>
+  <button class="sh-btn sh-btn--icon sh-preview-tools__theme" type="button" data-action="preview-theme" aria-label={t(lang, 'previewThemeLight')}>
+    <Icon name="Sun" class="sh-preview-tools__sun" /><Icon name="Moon" class="sh-preview-tools__moon" />
+  </button>
+</div>

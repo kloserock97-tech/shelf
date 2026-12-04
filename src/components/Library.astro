@@ -212,16 +212,15 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
 )}
 {hero && (
   <section class="sh-hero" data-hero aria-labelledby="hero-title">
-    <a class="sh-hero__art" href={itemUrl(hero, lang)} tabindex="-1" aria-hidden="true">
+    <a class="sh-hero__art" href={itemUrl(hero, lang)} tabindex="-1" aria-hidden="true" data-card-open={hero.id}>
       <img src={posterUrl(hero)} alt="" loading="lazy" decoding="async">
     </a>
     <div class="sh-hero__text">
       <p class="sh-hero__eyebrow">{lang === 'ru' ? 'На витрине' : 'Featured'} · {subtitle(hero, lang)}</p>
-      <h2 class="sh-hero__title" id="hero-title"><a href={itemUrl(hero, lang)}>{hero.data.title}</a></h2>
+      <h2 class="sh-hero__title" id="hero-title"><a href={itemUrl(hero, lang)} data-card-open={hero.id}>{hero.data.title}</a></h2>
       <p class="sh-hero__summary" lang={contentLang}>{hero.data.summary}</p>
       <div class="sh-hero__actions">
-        <a class="sh-btn sh-btn--primary" href={itemUrl(hero, lang)}>{t(lang, 'open')}<Icon name="ChevronRight" /></a>
-        <button class="sh-btn sh-hero__ql" type="button" data-quicklook={hero.id}><Icon name="Play" />{t(lang, 'quickLook')}</button>
+        <a class="sh-btn sh-btn--primary" href={itemUrl(hero, lang)} data-card-open={hero.id}>{t(lang, 'open')}<Icon name="ChevronRight" /></a>
       </div>
     </div>
   </section>

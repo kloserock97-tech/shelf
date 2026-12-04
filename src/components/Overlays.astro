@@ -1,5 +1,7 @@
 ---
 import Icon from './Icon.astro';
+import CardActions from './CardActions.astro';
+import PreviewTools from './PreviewTools.astro';
 import { t, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -50,34 +52,33 @@ const TABS: { id: string; icon: string; key: 'finderNew' | 'finderKinds' | 'find
 {/* Quick Look runs the live demo and keeps the current list available behind the sheet. */}
 <div class="sh-overlay sh-overlay--sheet sh-ql-overlay" id="quicklook" hidden>
   <div class="sh-sheet sh-ql" role="dialog" aria-modal="true" aria-labelledby="ql-title">
-    <div class="sh-ql__bar">
-      <div class="sh-ql__nav" id="ql-nav" hidden>
-        <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="ql-prev" aria-label={t(lang, 'prevItem')} aria-keyshortcuts="ArrowLeft"><Icon name="ChevronLeft" /></button>
-        <span class="sh-ql__pos" id="ql-pos"></span>
-        <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="ql-next" aria-label={t(lang, 'nextItem')} aria-keyshortcuts="ArrowRight"><Icon name="ChevronRight" /></button>
-      </div>
-      <div class="sh-sheet__actions">
-        <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm sh-fav" type="button" id="ql-fav" data-fav="" aria-pressed="false" aria-keyshortcuts="F"><Icon name="Star" /></button>
-        <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="ql-close" aria-label={t(lang, 'close')}><Icon name="X" /></button>
-      </div>
-    </div>
+    <button class="sh-btn sh-btn--icon sh-ql__close" type="button" data-action="ql-close" aria-label={t(lang, 'close')}><Icon name="X" /></button>
     <div class="sh-ql__body">
-      <div class="sh-stage" id="ql-stage">
-        <div class="sh-stage__viewport" id="ql-viewport">
-          <img class="sh-stage__poster" id="ql-poster" alt="" hidden>
+      <div class="sh-ql__preview">
+        <div class="sh-stage" id="ql-stage" data-preview-surface>
+          <div class="sh-stage__viewport" id="ql-viewport">
+            <img class="sh-stage__poster" id="ql-poster" alt="" hidden>
+          </div>
+          <div class="sh-stage__status" id="ql-status" hidden>
+            <span class="sh-spinner sh-spinner--lg" role="progressbar" aria-label={t(lang, 'loadingDemo')}><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            {t(lang, 'loadingDemo')}
+          </div>
+          <PreviewTools lang={lang} />
         </div>
-        <div class="sh-stage__status" id="ql-status" hidden>
-          <span class="sh-spinner sh-spinner--lg" role="progressbar" aria-label={t(lang, 'loadingDemo')}><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          {t(lang, 'loadingDemo')}
+        <div class="sh-ql__nav" id="ql-nav" hidden>
+          <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="ql-prev" aria-label={t(lang, 'prevItem')} aria-keyshortcuts="ArrowLeft"><Icon name="ChevronLeft" /></button>
+          <span class="sh-ql__pos" id="ql-pos"></span>
+          <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="ql-next" aria-label={t(lang, 'nextItem')} aria-keyshortcuts="ArrowRight"><Icon name="ChevronRight" /></button>
         </div>
       </div>
       <div class="sh-ql__info">
         <div class="sh-sheet__sub" id="ql-sub"></div>
         <h2 class="sh-sheet__title" id="ql-title"></h2>
         <p class="sh-ql__summary" id="ql-summary" lang={lang === 'ru' ? undefined : 'ru'}></p>
+        <CardActions lang={lang} />
         <div class="sh-item__actions">
-          <a class="sh-btn sh-btn--primary" id="ql-open">{t(lang, 'open')}<Icon name="ChevronRight" /></a>
-          <button class="sh-btn" type="button" id="ql-prompt" aria-keyshortcuts="P" aria-label={t(lang, 'copyPrompt')}><Icon name="MessageSquareCode" />{t(lang, 'promptShort')}</button>
+          <a class="sh-btn" id="ql-open">{t(lang, 'cardSource')}<Icon name="ChevronRight" /></a>
+          <button class="sh-btn sh-btn--ghost sh-btn--icon sh-fav" type="button" id="ql-fav" data-fav="" aria-pressed="false" aria-keyshortcuts="F"><Icon name="Star" /></button>
           <a class="sh-btn sh-btn--ghost sh-btn--icon" id="ql-demo" target="_blank" rel="noopener" aria-label={t(lang, 'openDemo')} title={t(lang, 'openDemo')}><Icon name="ExternalLink" /></a>
         </div>
       </div>

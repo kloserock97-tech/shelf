@@ -1,0 +1,19 @@
+---
+import Icon from './Icon.astro';
+import { t, type Lang } from '../lib/i18n';
+
+const { lang, code = true } = Astro.props as { lang: Lang; code?: boolean };
+---
+<div class="sh-card-actions" role="group" aria-label={t(lang, 'cardActions')}>
+  <button class="sh-btn sh-card-actions__btn" type="button" data-card-copy="claude" aria-label={t(lang, 'copyPromptFor', { tool: 'Claude' })}>
+    <Icon name="Sparkles" /><span class="sh-btn__label">Claude</span>
+  </button>
+  <button class="sh-btn sh-card-actions__btn" type="button" data-card-copy="codex" aria-label={t(lang, 'copyPromptFor', { tool: 'Codex' })}>
+    <Icon name="Terminal" /><span class="sh-btn__label">Codex</span>
+  </button>
+  {code && (
+    <button class="sh-btn sh-card-actions__btn" type="button" data-card-copy="code">
+      <Icon name="CodeXml" /><span class="sh-btn__label">{t(lang, 'copyCode')}</span>
+    </button>
+  )}
+</div>

@@ -1,5 +1,7 @@
 ---
 import Icon from './Icon.astro';
+import CardActions from './CardActions.astro';
+import PreviewTools from './PreviewTools.astro';
 import { typeOf } from '../lib/taxonomy';
 import { type Item, itemUrl, posterUrl, loopUrl, demoUrl, subtitle, isExternal, isMobileOnly, isPrivate } from '../lib/items';
 import { t, type Lang } from '../lib/i18n';
@@ -22,7 +24,7 @@ const gpu = d.tech.some((tech) => /webgl|webgpu|three\.js|glsl|wgsl/i.test(tech)
 ---
 <article class="sh-card" data-slug={item.id} data-platform={d.platform.join(' ')} data-tech={d.tech.join('|')} data-status={d.status} data-added={d.added.toISOString().slice(0, 10)} data-title={d.title}>
   <div class="sh-card__stage">
-    <a class="sh-card__thumb" href={href} aria-label={d.title} tabindex={inlineDemo ? '-1' : undefined} data-loop={loop}>
+    <a class="sh-card__thumb" href={href} aria-label={d.title} tabindex="-1" data-card-open={item.id} data-loop={loop}>
       {poster ? (
         <img class="sh-card__media" src={poster} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async">
       ) : (
@@ -36,26 +38,22 @@ const gpu = d.tech.some((tech) => /webgl|webgpu|three\.js|glsl|wgsl/i.test(tech)
       )}
     </a>
     {inlineDemo && (
-      <div class="sh-card__player" data-inline-preview={inlineDemo} data-preview-title={t(lang, 'liveDemo', { title: d.title })}
+      <div class="sh-card__player" data-preview-surface data-inline-preview={inlineDemo} data-preview-title={t(lang, 'liveDemo', { title: d.title })}
         data-device={isMobileOnly(item) ? 'phone' : undefined} data-bg={d.demo.background}
         data-grid={d.demo.grid ? 'on' : undefined} data-gpu={gpu ? '' : undefined}>
         <button class="sh-btn sh-btn--sm sh-card__try" type="button" data-inline-play hidden aria-label={t(lang, 'tryPreviewOf', { title: d.title })}>
           <Icon name="Play" />{t(lang, 'tryPreview')}
         </button>
+        <PreviewTools lang={lang} />
       </div>
     )}
   </div>
   <div class="sh-card__meta">
     <div class="sh-card__text">
-      <a class="sh-card__title" href={href} tabindex={inlineDemo ? undefined : '-1'}>{d.title}</a>
+      <a class="sh-card__title" href={href} data-card-open={item.id}>{d.title}</a>
       <div class="sh-card__sub">{subtitle(item, lang)}</div>
     </div>
     <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm sh-card__fav sh-fav" type="button" aria-label={t(lang, 'favAdd', { title: d.title })} aria-pressed="false" data-fav={item.id}><Icon name="Star" /></button>
   </div>
-  {demo && (
-    <button class="sh-card__live" type="button" data-quicklook={item.id} aria-label={t(lang, inlineDemo ? 'expandPreviewOf' : 'liveDemoOf', { title: d.title })}>
-      <Icon name={inlineDemo ? 'Maximize2' : 'Play'} /><span>{t(lang, inlineDemo ? 'expandPreview' : 'quickLook')}</span>
-      {!inlineDemo && <kbd class="sh-kbd" aria-hidden="true">{t(lang, 'spaceKey')}</kbd>}
-    </button>
-  )}
+  <CardActions lang={lang} code={d.variants.length > 0} />
 </article>

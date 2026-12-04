@@ -1,3 +1,5 @@
+import { showPreviewSize } from './preview-tools';
+
 interface Preview {
   player: HTMLElement;
   play: HTMLButtonElement;
@@ -19,12 +21,15 @@ function fit(preview: Preview) {
   if (!frame || !width || !height) return;
   const phone = player.dataset.device === 'phone';
   const scale = Math.min(1, width / (phone ? 390 : 520), phone ? height / 700 : 1);
-  frame.style.width = `${Math.ceil(width / scale)}px`;
-  frame.style.height = `${Math.ceil(height / scale)}px`;
+  const layoutWidth = Math.ceil(width / scale);
+  const layoutHeight = Math.ceil(height / scale);
+  frame.style.width = `${layoutWidth}px`;
+  frame.style.height = `${layoutHeight}px`;
   frame.style.setProperty('--preview-scale', String(scale));
+  if (player.hasAttribute('data-ready')) showPreviewSize(player, layoutWidth, layoutHeight);
 }
 
-export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryList) {
+export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryList, openCard: (card: HTMLElement) => void) {
   const previews = new Map<HTMLElement, Preview>();
   for (const player of grid.querySelectorAll<HTMLElement>('[data-inline-preview]')) {
     const play = player.querySelector<HTMLButtonElement>('[data-inline-play]');
@@ -49,6 +54,8 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     resize.unobserve(preview.player);
     preview.player.removeAttribute('data-ready');
     preview.player.removeAttribute('aria-busy');
+    const tools = preview.player.querySelector<HTMLElement>('[data-preview-tools]');
+    if (tools) tools.hidden = true;
     preview.play.hidden = false;
   }
 
@@ -70,6 +77,14 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
       player.setAttribute('data-ready', '');
       player.removeAttribute('aria-busy');
       frame.removeAttribute('tabindex');
+      const scene = frame.contentDocument;
+      scene?.addEventListener('click', (event) => {
+        if (event.defaultPrevented || !event.detail || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.target !== scene.body && event.target !== scene.documentElement) return;
+        const card = player.closest<HTMLElement>('.sh-card');
+        if (card) openCard(card);
+      });
+      fit(preview);
       if (preview.focusOnReady && (document.activeElement === play || player.closest('.sh-card__stage')?.contains(document.activeElement))) {
         frame.focus({ preventScroll: true });
       }
@@ -129,12 +144,10 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
 
   grid.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
-    const play = target.closest('[data-inline-play]');
-    const poster = target.closest('.sh-card__thumb');
-    if (!play && (!poster || !event.detail || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+    if (!target.closest('[data-inline-play]')) return;
     const player = target.closest('.sh-card__stage')?.querySelector<HTMLElement>('[data-inline-preview]');
     const preview = player && previews.get(player);
-    if (!preview || (!play && preview.failed)) return;
+    if (!preview) return;
     event.preventDefault();
     preview.failed = false;
     preview.requested = true;
