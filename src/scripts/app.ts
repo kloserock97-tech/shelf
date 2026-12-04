@@ -4,6 +4,7 @@ import { ArrowRight, Bookmark, Box, Check, CodeXml, Contrast, Copy, CornerDownLe
 import { cleanSvg } from '../lib/svg';
 import { t, langOf, type Key } from '../lib/i18n';
 import { initLibrary, type LibApi } from './library';
+import { initInlinePreviews } from './inline-previews';
 import { initFinder, type FinderAction, type FinderApi, type FinderIcon } from './finder';
 import { initFace } from './face';
 import { expandQuery, processTerm } from '../lib/synonyms';
@@ -134,7 +135,7 @@ applyTheme(themeOf(store.get('shelf:theme')));
 const sidebar = $('#sidebar');
 const SB_MIN = 216;
 const SB_MAX = 320;
-const SB_DEFAULT = 232;
+const SB_DEFAULT = 220;
 const isRail = () => html.classList.contains('sidebar-rail') && !narrow.matches;
 const fmtKbd = (spec: string) => spec.replace('mod+', isMac ? '⌘' : 'Ctrl ');
 
@@ -150,6 +151,7 @@ function setRail(on: boolean) {
   const label = tr(on ? 'expandSidebar' : 'collapseSidebar');
   nameToggle(label);
   $$('[data-sidebar-label]').forEach((el) => (el.textContent = label));
+  initSections();
   hideTip();
 }
 let sheetReturn: HTMLElement | null = null;
@@ -170,20 +172,29 @@ function toggleSidebar() {
   else setRail(!html.classList.contains('sidebar-rail'));
 }
 
-// Sections remember whether they are folded.
+function setSection(heading: HTMLElement, open: boolean, rail = false) {
+  heading.setAttribute('aria-expanded', String(open));
+  heading.tabIndex = rail ? -1 : 0;
+  const list = heading.nextElementSibling as HTMLElement | null;
+  if (list) list.inert = !open;
+}
+
+// Sections remember whether they are folded. In the rail every category icon is available.
 function initSections() {
   const closed = new Set(readList('shelf:sections'));
+  const rail = isRail();
   $$('[data-section]').forEach((sec) => {
     const id = sec.dataset.section!;
     html.classList.remove(`sec-closed-${id}`);
-    $('.sh-sb__heading', sec)?.setAttribute('aria-expanded', String(!closed.has(id)));
+    const heading = $('.sh-sb__heading', sec);
+    if (heading) setSection(heading, rail || !closed.has(id), rail);
   });
 }
 function toggleSection(heading: HTMLElement) {
   const id = heading.closest<HTMLElement>('[data-section]')?.dataset.section;
-  if (!id) return;
+  if (!id || isRail()) return;
   const open = heading.getAttribute('aria-expanded') !== 'true';
-  heading.setAttribute('aria-expanded', String(open));
+  setSection(heading, open);
   const closed = new Set(readList('shelf:sections'));
   if (open) closed.delete(id); else closed.add(id);
   store.set('shelf:sections', JSON.stringify([...closed]));
@@ -392,7 +403,7 @@ function toggleFav(slug: string) {
   store.set('shelf:favorites', JSON.stringify([...favs]));
   renderFavs();
   toast(tr(on ? 'favAdded' : 'favRemoved'));
-  gridApi?.apply();
+  if ($('#grid')?.dataset.mode === 'favorites') gridApi?.apply();
   if (ql && !ql.hidden) syncQlNav();
 }
 
@@ -503,6 +514,7 @@ function initGrid(grid: HTMLElement) {
   // filter, sort, the URL and the empty state live in library.ts
   libApi = initLibrary(grid, { lang: L, tr, index: BY_SLUG, find, store, favs, narrow });
   gridApi = { apply: libApi.apply, visible: libApi.visible };
+  initInlinePreviews(grid, reduceMotion);
 
   if (location.hash.length > 1) {
     const slug = decodeURIComponent(location.hash.slice(1));
@@ -549,7 +561,11 @@ function currentCard(): HTMLElement | null {
 const ql = $('#quicklook');
 let qlSlug = '';
 let qlReturn: HTMLElement | null = null;
-function lockScroll(on: boolean) { document.documentElement.style.overflow = on ? 'hidden' : ''; }
+function lockScroll(on: boolean) {
+  document.documentElement.style.overflow = on ? 'hidden' : '';
+  const catalogue = $('#grid');
+  if (catalogue) catalogue.inert = on;
+}
 function openQuickLook(slug: string) {
   if (!ql) return;
   if (!BY_SLUG.has(slug)) { if (!INDEX.length) void indexReady.then(() => { if (BY_SLUG.has(slug)) openQuickLook(slug); }); return; }
@@ -597,7 +613,13 @@ function showQuickLook(slug: string) {
     frame.className = 'sh-stage__frame';
     frame.title = tr('liveDemo', { title: e.title });
     frame.allow = 'fullscreen; clipboard-write; xr-spatial-tracking; autoplay';
-    frame.addEventListener('load', () => { frame.classList.add('is-ready'); status.hidden = true; });
+    frame.addEventListener('load', () => {
+      frame.classList.add('is-ready');
+      status.hidden = true;
+      frame.contentDocument?.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) closeQuickLook();
+      });
+    });
     frame.src = e.demo;
     viewport.append(frame);
   }
@@ -621,7 +643,7 @@ function stepQuickLook(dir: number, from?: HTMLElement) {
   showQuickLook(next);
   history.replaceState(history.state, '', `${location.pathname}${location.search}#${encodeURIComponent(next)}`);
   selectCard((gridApi?.visible() ?? []).findIndex((c) => c.dataset.slug === next));
-  // selecting the card moves focus to the grid behind the sheet: bring it back to the arrow pressed, or to Open
+  // Keep keyboard navigation in the sheet while marking the matching card in the catalogue.
   (from ?? $<HTMLElement>('#ql-open'))?.focus();
 }
 // The prompt comes from its static file (/prompts/<slug>.<variant>.txt), for the code variant you last picked on an
@@ -957,7 +979,6 @@ applyTheme(themeOf(store.get('shelf:theme')));
 styleSeg = wireSeg($('[data-sidebar-style]'), (v) => setSidebarStyle(v));
 styleSeg?.select(html.classList.contains('sb-attached') ? 1 : 0, false);
 setRail(html.classList.contains('sidebar-rail'));
-initSections();
 initEdge();
 initFace();
 
@@ -1071,4 +1092,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-addEventListener('resize', () => { if (!narrow.matches) html.classList.remove('sidebar-open'); });
+narrow.addEventListener('change', () => {
+  if (!narrow.matches && html.classList.contains('sidebar-open')) setSheet(false);
+  initSections();
+});

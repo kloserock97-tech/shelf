@@ -157,6 +157,8 @@
   (() => {
     const app = document.getElementById('app');
     const restart = document.getElementById('restart');
+    const params = new URLSearchParams(location.search);
+    const inline = params.has('inline');
     let made = 0;
     app.querySelector('.new').addEventListener('click', () => {
       const li = document.createElement('li');
@@ -173,14 +175,18 @@
       { target: '.new', title: 'Start a project', text: 'Projects keep notes, files and people together.', hint: 'Click New project to go on' },
       { target: '.share', title: 'Bring your team', text: 'Share a project with a link or by email. People you invite see it right away.' }
     ], { returnFocus: restart });
-    restart.addEventListener('click', () => tour.start(0));
+    if (inline) restart.textContent = 'Start tour';
+    restart.addEventListener('click', () => {
+      restart.textContent = 'Restart tour';
+      tour.start(0);
+    });
 
     // ?shot=1: poster frame, step 3 on "New project": the card has flipped to fit inside the frame
-    if (new URLSearchParams(location.search).has('shot')) {
+    if (params.has('shot')) {
       document.documentElement.classList.add('is-shot');
       tour.freeze(true);
       tour.start(2);
-    } else {
+    } else if (!inline) {
       setTimeout(() => tour.start(0), 500);
     }
   })();

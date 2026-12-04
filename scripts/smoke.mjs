@@ -63,6 +63,12 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.waitForTimeout(150);
   const found = await page.locator('.sh-card:not([hidden])').count();
   check(found >= 1 && found <= 10 && (await page.locator('.sh-card:not([hidden])').first().getAttribute('data-slug')) === 'spring-toggle', `searching "spring toggle" should put Spring Toggle first among a few cards (got ${found})`);
+  const inlineSwitch = page.frameLocator('#grid [data-slug="spring-toggle"] .sh-card__frame').getByRole('switch');
+  await inlineSwitch.waitFor();
+  const checked = await inlineSwitch.getAttribute('aria-checked');
+  await inlineSwitch.click();
+  check((await inlineSwitch.getAttribute('aria-checked')) !== checked, 'Spring Toggle does not respond inside the card');
+  check(await page.locator('#quicklook').isHidden(), 'clicking the inline demo opens Quick Look');
   await page.fill('#search', '');
   await page.waitForTimeout(150);
   await page.locator('.sh-card__thumb[data-loop]').first().hover();
@@ -72,6 +78,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.keyboard.press(' ');
   await page.waitForTimeout(400);
   check(await page.locator('#quicklook').isVisible(), 'Space does not open Quick Look');
+  check(await page.locator('#grid').evaluate((grid) => grid.inert), 'the grid still accepts focus under Quick Look');
   await page.screenshot({ path: path.join(out, 'flow-quicklook.png') });
   check(/^1\D+\d+$/.test((await page.locator('#ql-pos').textContent()) ?? ''), 'Quick Look does not say where it stands in the list');
   await page.locator('[data-action="ql-next"]').click();
@@ -84,6 +91,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   check((await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))).startsWith('You are helping me reuse'), 'P in Quick Look does not copy the prompt');
   await page.keyboard.press('Escape');
   check(await page.locator('#quicklook').isHidden(), 'Esc does not close Quick Look');
+  check(await page.locator('#grid').evaluate((grid) => !grid.inert), 'closing Quick Look does not restore the grid');
   await page.locator('.sh-card__fav').first().click();
   check((await page.locator('[data-count="favorites"]').textContent()) === '1', 'the favourite count does not update');
   await page.close();
@@ -152,6 +160,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.reload();
   await page.waitForTimeout(300);
   check((await page.locator('section[data-section] .sh-sb__heading >> nth=0').getAttribute('aria-expanded')) === 'false', 'a folded section does not stay folded');
+  check(await page.locator('#sidebar-interface').evaluate((list) => list.inert), 'a folded section still accepts keyboard focus');
   await page.locator('section[data-section] .sh-sb__heading >> nth=0').click();
   await page.keyboard.press('?');
   check(await page.locator('#shortcuts').isVisible(), '? does not open the shortcuts');

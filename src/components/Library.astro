@@ -180,7 +180,7 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
 <div class="sh-visually-hidden" role="status" aria-live="polite" data-results-status></div>
 
 <div class="sh-grid" id="grid" data-mode={mode}>
-  {items.map((item, i) => <ItemCard item={item} lang={lang} eager={mode !== 'favorites' && i < 3} />)}
+  {items.map((item, i) => <ItemCard item={item} lang={lang} eager={mode !== 'favorites' && i < 3} inline />)}
   {sections.map((s) => (
     <div class="sh-grid__head" data-group-head={`section:${s.group.id}`} hidden>
       <h2 class="sh-grid__title">{groupLabel(s.group, lang)} <span class="sh-grid__count" data-group-count>{s.count}</span></h2>

@@ -380,6 +380,7 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     favMore.hidden = scored.length === 0;
     favMoreRow.replaceChildren(...scored.map(({ e }) => {
       const card = cardOf.get(e.slug)!.cloneNode(true) as HTMLElement;
+      card.querySelector('.sh-card__player')?.remove();
       card.hidden = false;
       card.removeAttribute('data-selected');
       return card;

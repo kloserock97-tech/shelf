@@ -36,10 +36,11 @@ const n = items.length;
   </div>
 
   <nav class="sh-sb__body" aria-label={t(lang, 'library')}>
+    <button class="sh-sb__row" type="button" data-action="palette" data-tip={t(lang, 'search')} data-tip-kbd="mod+K">
+      <Icon name="Search" /><span class="sh-sb__label">{t(lang, 'search')}</span><kbd class="sh-sb__kbd" data-mod-kbd="K">⌘K</kbd>
+    </button>
     <div class="sh-sb__group">
-      <button class="sh-sb__row" type="button" data-action="palette" data-tip={t(lang, 'search')} data-tip-kbd="mod+K">
-        <Icon name="Search" /><span class="sh-sb__label">{t(lang, 'search')}</span><kbd class="sh-sb__kbd" data-mod-kbd="K">⌘K</kbd>
-      </button>
+      <div class="sh-sb__caption">{t(lang, 'library')}</div>
       <a class="sh-sb__row" href={lurl(lang, '')} aria-current={current('all')} data-tip={t(lang, 'allItems')} data-nav="all">
         {nav === 'all' && <span class="sh-sb__pill"></span>}<Icon name="Library" /><span class="sh-sb__label">{t(lang, 'allItems')}</span><span class="sh-sb__count">{n}</span>
       </a>
@@ -53,8 +54,8 @@ const n = items.length;
 
     {groups.map((g) => (
       <section class="sh-sb__group" data-section={g.id}>
-        <button class="sh-sb__heading" type="button" aria-expanded="true" data-action="section-toggle"><span class="sh-sb__label">{groupLabel(g, lang)}</span><Icon name="ChevronDown" class="sh-sb__chev" /></button>
-        <div class="sh-sb__list">
+        <button class="sh-sb__heading" type="button" aria-expanded="true" aria-controls={`sidebar-${g.id}`} data-action="section-toggle"><span class="sh-sb__label">{groupLabel(g, lang)}</span><Icon name="ChevronDown" class="sh-sb__chev" /></button>
+        <div class="sh-sb__list" id={`sidebar-${g.id}`}>
           <div>
             {g.types.map((ty) => (
               <a class="sh-sb__row" href={lurl(lang, `type/${ty.id}/`)} aria-current={current(`type:${ty.id}`)} data-tip={typeLabel(ty, lang)} data-nav={`type:${ty.id}`}>
@@ -68,8 +69,8 @@ const n = items.length;
 
     {collections.length > 0 && (
       <section class="sh-sb__group" data-section="collections">
-        <button class="sh-sb__heading" type="button" aria-expanded="true" data-action="section-toggle"><span class="sh-sb__label">{t(lang, 'collections')}</span><Icon name="ChevronDown" class="sh-sb__chev" /></button>
-        <div class="sh-sb__list">
+        <button class="sh-sb__heading" type="button" aria-expanded="true" aria-controls="sidebar-collections" data-action="section-toggle"><span class="sh-sb__label">{t(lang, 'collections')}</span><Icon name="ChevronDown" class="sh-sb__chev" /></button>
+        <div class="sh-sb__list" id="sidebar-collections">
           <div>
             {collections.map((c) => (
               <a class="sh-sb__row" href={lurl(lang, `collection/${c.id}/`)} aria-current={current(`collection:${c.id}`)} data-tip={nameOf(c, lang)} data-nav={`collection:${c.id}`}>
@@ -102,7 +103,7 @@ const n = items.length;
   </div>
 
   <div class="sh-sb__edge" data-action="sidebar-edge" role="separator" aria-orientation="vertical" aria-controls="sidebar" tabindex="0"
-    aria-label={t(lang, 'sidebarEdge')} aria-valuemin="216" aria-valuemax="320" aria-valuenow="232"></div>
+    aria-label={t(lang, 'sidebarEdge')} aria-valuemin="216" aria-valuemax="320" aria-valuenow="220"></div>
 </aside>
 <script is:inline>
   // An item page keeps the place you came from: opened from All items, Favorites or a collection, that row stays selected
