@@ -143,6 +143,7 @@
     if (ANCHOR) { pop.dataset.anchored = ''; pop.style.setProperty('position-anchor', anchorName); }
     root.appendChild(pop);
     var popFor = null;
+    var restorePopFocus = true;
     var downOpenFor = null;
 
     var live = node('div', 'ct-sr');
@@ -363,6 +364,7 @@
     function openPop(it, focus = true) {
       if (popFor && els[popFor.id]) { els[popFor.id].li.style.removeProperty('anchor-name'); els[popFor.id].more.setAttribute('aria-expanded', 'false'); }
       popFor = it;
+      restorePopFocus = focus;
       fillPop(it);
       var e = els[it.id];
       if (ANCHOR) e.li.style.setProperty('anchor-name', anchorName);
@@ -393,7 +395,7 @@
       el.more.setAttribute('aria-expanded', 'false');
       el.li.style.removeProperty('anchor-name');
       var a = document.activeElement;
-      if (!a || a === document.body || pop.contains(a)) el.more.focus({ preventScroll: true });
+      if (restorePopFocus && (!a || a === document.body || pop.contains(a))) el.more.focus({ preventScroll: true });
     });
     pop.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
