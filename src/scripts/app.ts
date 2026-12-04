@@ -438,19 +438,17 @@ function searcher() {
 const find = (q: string) => (q.trim() ? searcher().search(expandQuery(q) as Parameters<MiniSearch<Entry>['search']>[0]).map((r) => String(r.id)) : []);
 
 /* ---------- recorded motion previews ---------- */
-function wireLoop(thumb: HTMLElement, autoplay = false) {
+function wireLoop(thumb: HTMLElement) {
   const src = thumb.dataset.loop;
   if (!src) return;
   let timer = 0;
   let video: HTMLVideoElement | null = null;
-  let inView = false;
-  let onScreen = !autoplay;
   let hovered = false;
   let focused = false;
   const saveData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   const sync = () => {
     clearTimeout(timer);
-    if (!onScreen || (!inView && !hovered && !focused) || document.hidden || reduceMotion.matches || saveData()) {
+    if ((!hovered && !focused) || document.hidden || reduceMotion.matches || saveData()) {
       video?.pause();
       video?.classList.remove('is-playing');
       return;
@@ -470,17 +468,14 @@ function wireLoop(thumb: HTMLElement, autoplay = false) {
         thumb.insertBefore(video, thumb.firstElementChild?.nextSibling ?? null);
       }
       video.play().catch(() => {});
-    }, inView ? 180 : 300);
+    }, 300);
   };
-  if (autoplay) {
-    const visibility = new IntersectionObserver(([entry]) => {
-      inView = entry.intersectionRatio >= 0.65;
-      onScreen = entry.isIntersecting;
-      sync();
-    }, { threshold: 0.65 });
-    visibility.observe(thumb);
-  }
-  thumb.addEventListener('pointerenter', () => { hovered = true; sync(); });
+  // Scrolling a card under a stationary pointer shouldn't start its recorded loop.
+  thumb.addEventListener('pointermove', (event) => {
+    if (hovered || event.pointerType === 'touch' || (!event.movementX && !event.movementY)) return;
+    hovered = true;
+    sync();
+  });
   thumb.addEventListener('pointerleave', () => { hovered = false; sync(); });
   thumb.addEventListener('focus', () => { focused = true; sync(); });
   thumb.addEventListener('blur', () => { focused = false; sync(); });
@@ -511,12 +506,12 @@ function initGrid(grid: HTMLElement) {
     setZoom();
   }
 
-  $$('[data-loop]', grid).forEach((thumb) => wireLoop(thumb, true));
+  $$('[data-loop]', grid).forEach((thumb) => wireLoop(thumb));
 
   // filter, sort, the URL and the empty state live in library.ts
-  libApi = initLibrary(grid, { lang: L, tr, index: BY_SLUG, find, store, favs, narrow });
+  const refreshPreviews = initInlinePreviews(grid, reduceMotion, openGridCard);
+  libApi = initLibrary(grid, { lang: L, tr, index: BY_SLUG, find, store, favs, narrow, onLayout: refreshPreviews });
   gridApi = { apply: libApi.apply, visible: libApi.visible };
-  initInlinePreviews(grid, reduceMotion, openGridCard);
 
   const slug = cardHash();
   if (bySlug.has(slug)) openQuickLook(slug, null, true);

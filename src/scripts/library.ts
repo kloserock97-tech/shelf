@@ -17,6 +17,7 @@ export interface LibDeps {
   store: { get: (k: string) => string | null; set: (k: string, v: string | null) => void };
   favs: Set<string>;
   narrow: MediaQueryList;
+  onLayout: (cards: HTMLElement[]) => void;
 }
 export interface LibApi {
   apply: () => void;
@@ -178,6 +179,7 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     syncControls();
     if (status) status.textContent = filtered ? tr('resultsCount', { n: found.length, items: itemsWord(lang, found.length) }) : '';
     if (pop && !pop.hidden && openFacet) renderPop(openFacet, false);
+    d.onLayout(visible);
   }
 
   // In the grid each group's header spans the row above its cards; on shelves each group is a row of its own that

@@ -4,14 +4,16 @@ interface Preview {
   player: HTMLElement;
   play: HTMLButtonElement;
   frame?: HTMLIFrameElement;
-  visibility: number;
+  visible: boolean;
+  nearby: number;
+  allowVisibleLoad: boolean;
   requested: boolean;
   focusOnReady: boolean;
   failed: boolean;
 }
 
-const MIN_VISIBLE = 0.3;
-const MAX_FRAMES = 6;
+const PRELOAD_MARGIN = 480;
+const MAX_AUTO_FRAMES = 9;
 const MAX_AUTO_GPU_FRAMES = 2;
 
 // Keep a usable layout viewport at the card's aspect ratio, so the scene fills the whole preview.
@@ -35,9 +37,9 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     const play = player.querySelector<HTMLButtonElement>('[data-inline-play]');
     if (!play) continue;
     play.hidden = false;
-    previews.set(player, { player, play, visibility: 0, requested: false, focusOnReady: false, failed: false });
+    previews.set(player, { player, play, visible: false, nearby: 0, allowVisibleLoad: false, requested: false, focusOnReady: false, failed: false });
   }
-  if (!previews.size) return;
+  if (!previews.size) return () => {};
 
   const active = new Set<Preview>();
   const resize = new ResizeObserver((entries) => {
@@ -71,6 +73,11 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
       // A missing local demo can resolve to the catalogue's 404 page.
       if (!player.hasAttribute('data-ready') && (!frame.contentDocument?.body || frame.contentDocument.querySelector('.sh-app > .sh-sidebar'))) {
         preview.failed = true;
+        stop(preview);
+        return;
+      }
+      // A poster already visible during a scroll stays in place until the visitor starts the demo.
+      if (preview.visible && !preview.allowVisibleLoad && !preview.requested) {
         stop(preview);
         return;
       }
@@ -108,23 +115,26 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     if (document.hidden) return;
     if (grid.inert) {
       // Embedded documents can move focus even after loading. Release them while a dialog owns it.
-      for (const preview of active) stop(preview);
+      for (const preview of active) {
+        if (preview.visible && preview.player.hasAttribute('data-ready')) preview.allowVisibleLoad = true;
+        stop(preview);
+      }
       return;
     }
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const automatic = !reduceMotion.matches && !connection?.saveData;
-    const candidates = [...previews.values()].filter((preview) => preview.visibility > 0 && !preview.failed &&
-      (preview.requested || automatic && (preview.visibility >= MIN_VISIBLE || preview.frame)));
-    const priority = ({ requested, frame }: Preview) => requested ? 3 : frame === document.activeElement ? 2 : frame ? 1 : 0;
-    candidates.sort((a, b) => priority(b) - priority(a) || b.visibility - a.visibility);
-    const chosen = new Set<Preview>();
-    let gpuFrames = 0;
+    const candidates = [...previews.values()].filter(({ requested, visible, nearby, allowVisibleLoad, player, failed }) => !failed &&
+      (requested && visible || automatic && (visible ? allowVisibleLoad || player.hasAttribute('data-ready') : nearby > 0)));
+    const priority = ({ requested, visible }: Preview) => requested ? 2 : visible ? 1 : 0;
+    candidates.sort((a, b) => priority(b) - priority(a) || b.nearby - a.nearby);
+    // A card that's already live keeps its scene until the whole preview leaves the screen.
+    const chosen = new Set(candidates.filter(({ visible, player }) => visible && player.hasAttribute('data-ready')));
+    let gpuFrames = [...chosen].filter(({ player }) => player.hasAttribute('data-gpu')).length;
     for (const preview of candidates) {
-      if (chosen.size === MAX_FRAMES) break;
-      if (preview.player.hasAttribute('data-gpu')) {
-        if (gpuFrames >= MAX_AUTO_GPU_FRAMES && !preview.requested) continue;
-        gpuFrames++;
-      }
+      if (chosen.has(preview)) continue;
+      const gpu = preview.player.hasAttribute('data-gpu');
+      if (!preview.requested && (chosen.size >= MAX_AUTO_FRAMES || gpu && gpuFrames >= MAX_AUTO_GPU_FRAMES)) continue;
+      if (gpu) gpuFrames++;
       chosen.add(preview);
     }
     for (const preview of active) if (!chosen.has(preview)) stop(preview);
@@ -134,15 +144,23 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
   const visibility = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const preview = previews.get(entry.target as HTMLElement)!;
-      preview.visibility = entry.intersectionRatio;
-      if (preview.visibility === 0) {
+      if (preview.visible && !entry.isIntersecting) {
         preview.requested = false;
         preview.focusOnReady = false;
+        preview.allowVisibleLoad = false;
       }
+      preview.visible = entry.isIntersecting;
     }
     sync();
-  }, { threshold: [0, MIN_VISIBLE] });
-  for (const player of previews.keys()) visibility.observe(player);
+  });
+  const preload = new IntersectionObserver((entries) => {
+    for (const entry of entries) previews.get(entry.target as HTMLElement)!.nearby = entry.intersectionRatio;
+    sync();
+  }, { rootMargin: `${PRELOAD_MARGIN}px 0px`, threshold: [0, 0.25, 0.5, 0.75, 1] });
+  for (const player of previews.keys()) {
+    visibility.observe(player);
+    preload.observe(player);
+  }
 
   grid.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
@@ -153,7 +171,7 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     event.preventDefault();
     preview.failed = false;
     preview.requested = true;
-    preview.visibility = Math.max(preview.visibility, MIN_VISIBLE);
+    preview.visible = true;
     if (preview.frame && preview.player.hasAttribute('data-ready')) {
       preview.frame.focus({ preventScroll: true });
     } else {
@@ -164,4 +182,16 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
   reduceMotion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   new MutationObserver(sync).observe(grid, { attributes: true, attributeFilter: ['inert'] });
+
+  return (cards: HTMLElement[]) => {
+    // Initial render, search and sorting can present new scenes without a scroll.
+    for (const card of cards) {
+      const player = card.querySelector<HTMLElement>('[data-inline-preview]');
+      const preview = player && previews.get(player);
+      if (!preview) continue;
+      const rect = player.getBoundingClientRect();
+      preview.allowVisibleLoad = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+    }
+    sync();
+  };
 }

@@ -827,9 +827,9 @@ button.sh-menu__item { appearance: none; margin: 0; border: 0; width: 100%; back
 .sh-card__frame {
   position: absolute; inset: 0 auto auto 0; display: block; border: 0; background: transparent;
   transform: scale(var(--preview-scale, 1)); transform-origin: top left;
-  opacity: 0; visibility: hidden; transition: opacity 150ms var(--ease-out);
+  visibility: hidden;
 }
-.sh-card__player[data-ready] .sh-card__frame { opacity: 1; visibility: visible; pointer-events: auto; }
+.sh-card__player[data-ready] .sh-card__frame { visibility: visible; pointer-events: auto; }
 .sh-preview-tools {
   position: absolute; inset: var(--space-2) var(--space-2) auto; z-index: 2;
   display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); pointer-events: none;
@@ -1271,7 +1271,7 @@ a.sh-meter__name:hover { background: var(--fill); }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .sh-btn, .sh-chip, .sh-card__thumb, .sh-card__video, .sh-card__frame, .sh-seg::before, .sh-stage__viewport, .sh-app, .sh-app > .sh-sidebar, .sh-sb__label, .sh-sb__list, .sh-sb__brand { transition-duration: 1ms !important; }
+  .sh-btn, .sh-chip, .sh-card__thumb, .sh-card__video, .sh-seg::before, .sh-stage__viewport, .sh-app, .sh-app > .sh-sidebar, .sh-sb__label, .sh-sb__list, .sh-sb__brand { transition-duration: 1ms !important; }
   .sh-card__thumb:active, .sh-btn:active, .sh-chip:active { transform: none; }
   .sh-coltile .sh-coltile__art { transform: none !important; transition-duration: 1ms; }
   .sh-overlay.is-in > *, .sh-empty .sh-art-empty__thing, .sh-logo rect { animation: none !important; }

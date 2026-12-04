@@ -113,6 +113,41 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.close();
 }
 {
+  const page = await ctx.newPage();
+  let releaseDemo;
+  const heldDemo = new Promise((resolve) => { releaseDemo = resolve; });
+  const demoUrl = '**/demos/chart-skeleton-morph/**?inline=1';
+  await page.route(demoUrl, async (route) => {
+    await heldDemo;
+    await route.continue().catch(() => {});
+  });
+  try {
+    const requested = page.waitForRequest(demoUrl, { timeout: 5000 }).catch(() => null);
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    check(Boolean(await requested), 'a nearby inline demo is not loaded ahead of the scroll');
+    const card = page.locator('#grid [data-slug="chart-skeleton-morph"]');
+    const stage = card.locator('.sh-card__stage');
+    const order = () => page.locator('#grid .sh-card').evaluateAll((cards) => cards.map((card) => card.dataset.slug).join());
+    const before = await order();
+    await stage.evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - innerHeight + 24, behavior: 'instant' }));
+    await page.waitForFunction(() => {
+      const stage = document.querySelector('#grid [data-slug="chart-skeleton-morph"] .sh-card__stage');
+      return stage.getBoundingClientRect().top >= innerHeight - 25 && stage.getBoundingClientRect().top < innerHeight;
+    });
+    await stage.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    releaseDemo();
+    await page.waitForTimeout(450);
+    check((await order()) === before, 'scrolling changes the order of cards');
+    check((await card.locator('[data-inline-preview][data-ready]').count()) === 0, 'a late demo replaces its poster after the card is visible');
+    check((await page.locator('#grid .sh-card__video').count()) === 0, 'scrolling starts a recorded loop');
+    await card.locator('[data-inline-play]').click();
+    await card.locator('[data-inline-preview][data-ready]').waitFor();
+  } finally {
+    releaseDemo();
+    await page.close();
+  }
+}
+{
   const { page } = await open(ctx, 'items/spring-toggle/');
   await page.waitForSelector('#demo-frame.is-ready', { timeout: 8000 }).catch(() => check(false, 'the Spring Toggle demo never became ready'));
   check(await page.locator('[data-neighbours]').isVisible(), 'the item page shows no ‹ › to its neighbours');
