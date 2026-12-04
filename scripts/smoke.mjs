@@ -73,7 +73,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.waitForTimeout(150);
   const found = await page.locator('.sh-card:not([hidden])').count();
   check(found >= 1 && found <= 10 && (await page.locator('.sh-card:not([hidden])').first().getAttribute('data-slug')) === 'spring-toggle', `searching "spring toggle" should put Spring Toggle first among a few cards (got ${found})`);
-  const inlineSwitch = page.frameLocator('#grid [data-slug="spring-toggle"] .sh-card__frame').getByRole('switch');
+  const inlineSwitch = page.frameLocator('#grid [data-slug="spring-toggle"] [data-ready] .sh-card__frame').getByRole('switch');
   await inlineSwitch.waitFor();
   const checked = await inlineSwitch.getAttribute('aria-checked');
   await inlineSwitch.click();
