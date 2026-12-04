@@ -28,7 +28,7 @@ let photoDimension = Double(salad.width)
 let gridStep = Double(width) / 3
 let tileSize = gridStep - 2
 let tileCenter = CGPoint(x: Double(width) / 2, y: 538)
-let thumbnail = CGRect(x: 45, y: 622, width: 73, height: 77)
+let iconSlot = CGRect(x: 45, y: 625, width: 70, height: 70)
 let plateBounds = CGRect(x: 50, y: 38, width: 429, height: 450)
 
 func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
@@ -56,6 +56,23 @@ func image(_ context: CGContext, _ bitmap: CGImage, _ rect: CGRect, alpha: Doubl
     context.draw(bitmap, in: CGRect(origin: .zero, size: rect.size))
     context.restoreGState()
 }
+func verticalBlur(_ context: CGContext, bounds: CGRect, radius: Double, draw: (CGContext) -> Void) {
+    guard radius >= 1,
+          let layer = CGContext(data: nil, width: Int(bounds.width), height: Int(bounds.height),
+              bitsPerComponent: 8, bytesPerRow: 0, space: space,
+              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { draw(context); return }
+    layer.translateBy(x: -bounds.minX, y: bounds.maxY)
+    layer.scaleBy(x: 1, y: -1)
+    draw(layer)
+    guard let snapshot = layer.makeImage() else { draw(context); return }
+    let source = CIImage(cgImage: snapshot)
+    let blurred = source.applyingFilter("CIMotionBlur", parameters: [
+        kCIInputRadiusKey: radius, kCIInputAngleKey: Double.pi / 2
+    ])
+    image(context, ciContext.createCGImage(blurred, from: source.extent) ?? snapshot, bounds)
+}
+
 func label(_ context: CGContext, _ text: String, _ size: Double, _ x: Double, _ y: Double,
            weight: NSFont.Weight = .regular, color: CGColor = ink, anchor: Double = 0) {
     NSGraphicsContext.saveGraphicsState()
@@ -125,6 +142,44 @@ func bowl(_ context: CGContext, in rect: CGRect, alpha: Double = 1) {
     context.restoreGState()
 }
 
+func saladIcon(_ context: CGContext, at rect: CGRect, alpha: Double = 1) {
+    let mint = CGColor(red: 0.90, green: 0.97, blue: 0.92, alpha: 1)
+    let green = CGColor(red: 0.13, green: 0.42, blue: 0.29, alpha: 1)
+    let leafGreen = CGColor(red: 0.32, green: 0.66, blue: 0.40, alpha: 1)
+    let tomato = CGColor(red: 0.94, green: 0.42, blue: 0.32, alpha: 1)
+    context.saveGState()
+    context.setAlpha(alpha)
+    context.beginTransparencyLayer(auxiliaryInfo: nil)
+    context.translateBy(x: rect.minX, y: rect.minY)
+    context.scaleBy(x: rect.width / 70, y: rect.height / 70)
+    fill(context, CGRect(x: 0, y: 0, width: 70, height: 70), mint, 19)
+
+    let leaves = CGMutablePath()
+    leaves.move(to: CGPoint(x: 30, y: 36))
+    leaves.addQuadCurve(to: CGPoint(x: 18, y: 23), control: CGPoint(x: 18, y: 36))
+    leaves.addQuadCurve(to: CGPoint(x: 32, y: 34), control: CGPoint(x: 30, y: 20))
+    leaves.addQuadCurve(to: CGPoint(x: 42, y: 16), control: CGPoint(x: 30, y: 20))
+    leaves.addQuadCurve(to: CGPoint(x: 39, y: 36), control: CGPoint(x: 50, y: 28))
+    leaves.closeSubpath()
+    context.setFillColor(leafGreen)
+    context.addPath(leaves)
+    context.fillPath()
+
+    context.setFillColor(tomato)
+    context.fillEllipse(in: CGRect(x: 44, y: 25, width: 9, height: 9))
+    let bowl = CGMutablePath()
+    bowl.move(to: CGPoint(x: 15, y: 37))
+    bowl.addLine(to: CGPoint(x: 55, y: 37))
+    bowl.addCurve(to: CGPoint(x: 35, y: 55), control1: CGPoint(x: 53, y: 49), control2: CGPoint(x: 45, y: 55))
+    bowl.addCurve(to: CGPoint(x: 15, y: 37), control1: CGPoint(x: 25, y: 55), control2: CGPoint(x: 17, y: 49))
+    context.setFillColor(green)
+    context.addPath(bowl)
+    context.fillPath()
+    fill(context, CGRect(x: 24, y: 41, width: 22, height: 2), mint, 1)
+    context.endTransparencyLayer()
+    context.restoreGState()
+}
+
 func frostedTap(_ context: CGContext, _ x: Double, _ y: Double, progress: Double, maxRadius: Double) {
     guard progress > 0 && progress < 1 else { return }
     // A fast press opens the lens, then the outer edge recedes before it vanishes.
@@ -161,7 +216,7 @@ let galleryTiles = (0..<9).map { index in
     return index == 4 ? salad : gallery.cropping(to: CGRect(x: index % 3 * cell, y: index / 3 * cell,
         width: cell, height: cell))!
 }
-func picker(_ context: CGContext, lift: Double, scale: Double, detached: Bool) {
+func picker(_ context: CGContext, lift: Double, scale: Double, selectedOpacity: Double) {
     context.saveGState()
     context.translateBy(x: 0, y: lift)
     context.addPath(rounded(CGRect(x: 0, y: 130, width: width, height: 1210), 38))
@@ -179,9 +234,11 @@ func picker(_ context: CGContext, lift: Double, scale: Double, detached: Bool) {
         let x = gridStep * (Double(index % 3) + 0.5)
         let y = tileCenter.y + Double(index / 3 - 1) * gridStep
         let cell = centered(x, y, tileSize)
-        fill(context, cell, CGColor(gray: 0.95, alpha: 1))
-        if index != 4 || !detached {
-            image(context, tile, centered(x, y, index == 4 ? tileSize * scale : tileSize))
+        if index == 4 {
+            fill(context, cell, CGColor(red: 0.30, green: 0.19, blue: 0.12, alpha: 1))
+            image(context, tile, centered(x, y, tileSize * scale), alpha: selectedOpacity)
+        } else {
+            image(context, tile, cell)
         }
     }
     context.restoreGState()
@@ -191,10 +248,54 @@ struct Particle {
     let x: Double
     let y: Double
     let noise: Double
-    let inward: Double
+    let release: Double
     let color: CGColor
 }
 let photoPixels = pixelData(salad)
+let photoSide = salad.width
+
+func erosionTime(x: Double, y: Double) -> Double {
+    let side = Double(photoSide)
+    let distance = min(x, y * 0.84, side - x, (side - y) * 1.12)
+    let turbulentEdge = 10 * sin(y * 0.052 + sin(x * 0.024)) + 8 * cos(x * 0.071 - y * 0.04)
+    return max(0.015, min(0.66, (distance + turbulentEdge) / 280))
+}
+
+// Alpha belongs to the photograph, so the opaque center survives while the edges break up.
+let erosionMap: [Float] = (0..<(photoSide * photoSide)).map { i in
+    let x = Double(i % photoSide), y = Double(i / photoSide)
+    let fleck = Double((UInt32(i + 1) &* 2_654_435_761) >> 24) / 255
+    return Float(erosionTime(x: x, y: y) + 0.06 * fleck)
+}
+let plateCoverage: [UInt8] = {
+    var pixels = [UInt8](repeating: 0, count: photoSide * photoSide)
+    pixels.withUnsafeMutableBytes { buffer in
+        let mask = CGContext(data: buffer.baseAddress, width: photoSide, height: photoSide,
+            bitsPerComponent: 8, bytesPerRow: photoSide, space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        mask.translateBy(x: 0, y: Double(photoSide))
+        mask.scaleBy(x: 1, y: -1)
+        mask.setFillColor(gray: 1, alpha: 1)
+        mask.addPath(plate)
+        mask.fillPath()
+    }
+    return pixels
+}()
+func erodedPhoto(progress: Double, lifted: Double) -> CGImage {
+    var pixels = photoPixels
+    let time = Float(progress)
+    for index in erosionMap.indices {
+        let edge = max(0, min(1, (time - erosionMap[index]) / 0.16))
+        let opacity = 1 - edge * edge * (3 - 2 * edge)
+        let background = 255 - Float(plateCoverage[index]) * Float(lifted)
+        pixels[index * 4 + 3] = UInt8(opacity * background)
+    }
+    let provider = CGDataProvider(data: Data(pixels) as CFData)!
+    return CGImage(width: photoSide, height: photoSide, bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: photoSide * 4, space: space,
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+}
 let particles: [Particle] = (0..<180).flatMap { row in
     (0..<180).compactMap { column in
         var seed = UInt32(row * 180 + column + 1) &* 2_654_435_761
@@ -205,8 +306,7 @@ let particles: [Particle] = (0..<180).flatMap { row in
         let x = Double(column) * 3 + 3 * Double((seed >> 10) & 1023) / 1024
         let y = Double(row) * 3 + 3 * Double((seed >> 20) & 1023) / 1024
         guard !plate.contains(CGPoint(x: x, y: y)) else { return nil }
-        let boundary = clamp(min(x, y, 540 - x, 540 - y) / 104)
-        return Particle(x: x, y: y, noise: jitter, inward: boundary,
+        return Particle(x: x, y: y, noise: jitter, release: erosionTime(x: x, y: y) + 0.05 * jitter,
             color: tint(photoPixels, (Int(y) * salad.width + Int(x)) * 4))
     }
 }
@@ -215,13 +315,16 @@ func scatter(_ context: CGContext, over photo: CGRect, progress: Double) {
     context.translateBy(x: photo.minX, y: photo.minY)
     context.scaleBy(x: photo.width / 540, y: photo.width / 540)
     for grain in particles {
-        let edge = smooth(phase(progress, grain.inward * 0.32, 0.56 + grain.inward * 0.24))
-        let gone = smooth(phase(progress, 0.29 + grain.noise * 0.28, 0.75 + grain.noise * 0.25))
-        let opacity = (1 - gone) * (1 - grain.noise * 0.17)
+        let age = progress - grain.release
+        guard age > 0 else { continue }
+        let edge = easeOut(phase(age, 0, 0.57))
+        let birth = smooth(phase(age, 0, 0.11))
+        let gone = smooth(phase(age, 0.24 + grain.noise * 0.10, 0.49 + grain.noise * 0.10))
+        let opacity = birth * (1 - gone) * (1 - smooth(phase(progress, 0.79, 1)))
         guard opacity > 0.015 else { continue }
-        let x = grain.x + (grain.x - 270) * edge * (0.02 + 0.28 * grain.noise) + 14 * edge * sin(grain.y * 0.06 + grain.noise * 6)
-        let y = grain.y - edge * (72 + 74 * grain.noise) + sin(grain.x * 0.021) * edge * 14
-        let length = lerp(3.8, 4.6 + 5.3 * grain.noise, edge)
+        let x = grain.x + (grain.x - 270) * edge * (0.01 + 0.19 * grain.noise) + 10 * edge * sin(grain.y * 0.06 + grain.noise * 6)
+        let y = grain.y - edge * (53 + 120 * grain.noise) + sin(grain.x * 0.021) * edge * 12
+        let length = lerp(3.4, 4.4 + 6.9 * grain.noise, edge)
         context.setAlpha(opacity)
         context.setFillColor(grain.color)
         context.fillEllipse(in: CGRect(x: x, y: y, width: lerp(3.7, 0.95 + 0.9 * grain.noise, edge), height: length))
@@ -251,26 +354,29 @@ func mealContent(_ context: CGContext, t: Double, offset: Double) {
     context.saveGState()
     context.clip(to: CGRect(x: 0, y: 316, width: width, height: 720))
     context.translateBy(x: 0, y: offset)
-    let values = smooth(phase(t, 3.54, 4.19))
+    let values = smooth(phase(t, 3.65, 3.93))
     fill(context, CGRect(x: 23, y: 339, width: 546, height: 205), white, 32)
-    let energy = "\(Int((120 * values).rounded()))"
-    label(context, energy, 44, 44, 363, weight: .bold)
-    let energyWidth = (energy as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 44, weight: .bold)]).width
-    label(context, "/ 2 571 ккал", 24, 54 + energyWidth, 382, weight: .medium, color: gray)
+    func energyLine(_ energy: String, alpha: Double) {
+        let energyWidth = (energy as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 44, weight: .bold)]).width
+        label(context, energy, 44, 44, 363, weight: .bold, color: ink.copy(alpha: alpha)!)
+        label(context, "/ 2 571 ккал", 24, 54 + energyWidth, 382, weight: .medium, color: gray.copy(alpha: alpha)!)
+    }
+    energyLine("0", alpha: 1 - values)
+    energyLine("120", alpha: values)
     let captions = ["Белки", "Жиры", "Углеводы"]
     let totals = [129, 86, 321]
     let kcal = [4, 8, 8]
     for index in captions.indices {
         let x = 44 + Double(index) * 174
-        let amount = Int((Double(kcal[index]) * values).rounded())
         label(context, captions[index], 20, x, 435)
         fill(context, CGRect(x: x, y: 471, width: 153, height: 12), track, 6)
         if values > 0 {
             fill(context, CGRect(x: x, y: 471, width: 12 + 153 * Double(kcal[index]) / Double(totals[index]) * values,
                 height: 12), macros[index].copy(alpha: values)!, 6)
         }
-        label(context, "\(amount)", 22, x, 494, weight: .medium)
-        let amountWidth = ("\(amount)" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 22, weight: .medium)]).width
+        let amountWidth = ("0" as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .medium)]).width
+        label(context, "0", 22, x, 494, weight: .medium, color: ink.copy(alpha: 1 - values)!)
+        label(context, "\(kcal[index])", 22, x, 494, weight: .medium, color: ink.copy(alpha: values)!)
         label(context, "/ \(totals[index]) г", 22, x + amountWidth + 5, 494, color: gray)
     }
 
@@ -280,15 +386,15 @@ func mealContent(_ context: CGContext, t: Double, offset: Double) {
         context.setAlpha(card)
         label(context, "ЗАВТРАК", 15, 45, 566, weight: .semibold, color: blue)
         fill(context, CGRect(x: 23, y: 596, width: 546, height: 136), white, 32)
-        fill(context, thumbnail.insetBy(dx: -5, dy: -5), CGColor(gray: 0.975, alpha: 1), 19)
+        fill(context, iconSlot, CGColor(gray: 0.977, alpha: 1), 19)
         context.restoreGState()
-        sweep(context, CGRect(x: 136, y: 621, width: 273, height: 29), phase(t, 3.43, 3.90)) {
+        sweep(context, CGRect(x: 136, y: 619, width: 169, height: 31), phase(t, 3.49, 3.90)) {
             label(context, "Салат с фетой", 21, 136, 620, weight: .semibold)
         }
-        sweep(context, CGRect(x: 136, y: 650, width: 232, height: 27), phase(t, 3.75, 4.10)) {
+        sweep(context, CGRect(x: 136, y: 649, width: 153, height: 28), phase(t, 3.87, 4.20)) {
             label(context, "120 ккал · 100 г", 17, 136, 650, color: gray)
         }
-        let details = smooth(phase(t, 3.95, 4.20))
+        let details = smooth(phase(t, 4.06, 4.29))
         if details > 0 {
             context.saveGState()
             context.setAlpha(details)
@@ -303,7 +409,7 @@ func mealContent(_ context: CGContext, t: Double, offset: Double) {
     }
     context.restoreGState()
 }
-func mealsScreen(_ context: CGContext, t: Double, shift: Double) {
+func mealsScreen(_ context: CGContext, t: Double, shift: Double, blur: Double) {
     image(context, meals, view)
     context.saveGState()
     context.clip(to: CGRect(x: 0, y: 318, width: width, height: 438))
@@ -316,7 +422,9 @@ func mealsScreen(_ context: CGContext, t: Double, shift: Double) {
                                options: [.drawsBeforeStartLocation])
     context.endTransparencyLayer()
     context.restoreGState()
-    mealContent(context, t: t, offset: shift)
+    verticalBlur(context, bounds: CGRect(x: 0, y: 316, width: width, height: 720), radius: blur) { layer in
+        mealContent(layer, t: t, offset: shift)
+    }
 }
 
 func render(_ context: CGContext, _ t: Double) {
@@ -324,12 +432,14 @@ func render(_ context: CGContext, _ t: Double) {
     context.scaleBy(x: 1, y: -1)
     context.interpolationQuality = .high
 
-    let fly = smooth(phase(t, 3.09, 3.66))
-    let pan = smooth(phase(t, 3.10, 3.62))
+    let fly = smooth(phase(t, 3.07, 3.66))
+    let panClock = phase(t, 3.02, 3.61)
+    let pan = smooth(panClock)
+    let scrollBlur = 20 * pow(4 * panClock * (1 - panClock), 3)
     let returning = phase(t, 2.24, 2.58)
     let baseTint = 0.17 * easeOut(phase(t, 2.24, 2.49)) * (1 - smooth(phase(t, 3.08, 3.51)))
     let bodyShift = t < 2.24 ? 0 : 128 * (1 - pan)
-    mealsScreen(context, t: t, shift: bodyShift)
+    mealsScreen(context, t: t, shift: bodyShift, blur: scrollBlur)
     fill(context, view, ink.copy(alpha: baseTint)!)
     frostedTap(context, 528, 1083, progress: phase(t, 0.19, 0.64), maxRadius: 130)
 
@@ -344,40 +454,36 @@ func render(_ context: CGContext, _ t: Double) {
         frostedTap(context, 435, 1085, progress: phase(t, 0.97, 1.47), maxRadius: 157)
     }
 
-    let pickerUp = easeOut(phase(t, 1.28, 1.64))
-    let pickerDown = phase(t, 2.26, 2.57)
-    let detached = t >= 2.26
-    let pulse = smooth(phase(t, 1.86, 1.99)) * (1 - smooth(phase(t, 1.99, 2.22)))
-    let pickedSize = 1 - 0.10 * pulse
+    let pickerClock = phase(t, 1.29, 1.62)
+    let pickerUp = easeOut(pickerClock)
+    let pickerDown = phase(t, 2.24, 2.56)
+    let detached = t >= 2.24
+    let pulse = smooth(phase(t, 1.83, 1.98)) * (1 - smooth(phase(t, 1.98, 2.19)))
+    let pickedSize = 1 - 0.09 * pulse
     if pickerUp > 0 && pickerDown < 1 {
         let lift = 1160 * (1 - pickerUp + smooth(pickerDown))
         fill(context, view, ink.copy(alpha: 0.18 * pickerUp * (1 - pickerDown))!)
-        // Blur the sheet along its velocity while preserving the independently moving photograph.
-        let streak = 38 * max(sin(.pi * phase(t, 1.28, 1.64)), sin(.pi * pickerDown))
-        if streak > 2 {
-            context.saveGState()
-            context.setAlpha(0.24)
-            context.beginTransparencyLayer(auxiliaryInfo: nil)
-            picker(context, lift: lift - streak, scale: pickedSize, detached: detached)
-            context.endTransparencyLayer()
-            context.restoreGState()
+        let radius = 26 * max(sin(.pi * pickerClock), sin(.pi * pickerDown))
+        verticalBlur(context, bounds: view, radius: radius) { layer in
+            picker(layer, lift: lift, scale: pickedSize,
+                selectedOpacity: 1 - smooth(phase(t, 2.24, 2.38)))
         }
-        picker(context, lift: lift, scale: pickedSize, detached: detached)
         frostedTap(context, tileCenter.x, tileCenter.y + lift,
-            progress: phase(t, 1.79, 2.24), maxRadius: 179)
+            progress: phase(t, 1.74, 2.19), maxRadius: 179)
     }
 
     guard detached else { return }
-    let zoom = easeOut(phase(t, 2.26, 2.62))
+    let zoom = easeOut(phase(t, 2.24, 2.52))
     let size = lerp(tileSize, 522, zoom)
     let largePhoto = centered(tileCenter.x, lerp(tileCenter.y, 644, zoom), size)
-    let dissolve = phase(t, 2.79, 3.35)
+    let dissolve = phase(t, 2.75, 3.36)
     if dissolve < 1 {
         context.saveGState()
         context.addPath(rounded(largePhoto, lerp(3, 14, zoom)))
         context.clip()
-        let fade = 1 - easeOut(phase(dissolve, 0, 0.34))
-        if fade > 0 { image(context, salad, largePhoto, alpha: fade) }
+        let lifted = smooth(phase(t, 3.00, 3.07))
+        let backdrop = dissolve > 0 ? erodedPhoto(progress: dissolve, lifted: lifted) : salad
+        image(context, backdrop, largePhoto)
         context.restoreGState()
         if dissolve > 0 { scatter(context, over: largePhoto, progress: dissolve) }
     }
@@ -385,14 +491,16 @@ func render(_ context: CGContext, _ t: Double) {
         let scale = size / photoDimension
         let origin = CGRect(x: largePhoto.minX + plateBounds.minX * scale, y: largePhoto.minY + plateBounds.minY * scale,
                             width: plateBounds.width * scale, height: plateBounds.height * scale)
-        let rect = CGRect(x: lerp(origin.minX, thumbnail.minX, fly),
-            y: lerp(origin.minY, thumbnail.minY + bodyShift, fly) - 134 * sin(.pi * fly),
-            width: lerp(origin.width, thumbnail.width, fly),
-            height: lerp(origin.height, thumbnail.height, fly))
-        if fly > 0 && fly < 1 {
-            bowl(context, in: rect.offsetBy(dx: 10 * sin(.pi * fly), dy: 13 * sin(.pi * fly)), alpha: 0.18)
+        let rect = CGRect(x: lerp(origin.minX, iconSlot.minX, fly),
+            y: lerp(origin.minY, iconSlot.minY + bodyShift, fly) - 128 * sin(.pi * fly),
+            width: lerp(origin.width, iconSlot.width, fly),
+            height: lerp(origin.height, iconSlot.height, fly))
+        let handoff = smooth(phase(t, 3.56, 3.69))
+        if handoff < 1 { bowl(context, in: rect, alpha: 1 - handoff) }
+        if handoff > 0 {
+            let iconSize = lerp(64, iconSlot.width, handoff)
+            saladIcon(context, at: centered(rect.midX, rect.midY, iconSize), alpha: handoff)
         }
-        bowl(context, in: rect)
     }
 }
 
