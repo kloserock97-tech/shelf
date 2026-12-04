@@ -40,7 +40,7 @@ const theme = (name: string, type: 'light' | 'dark', c: Palette) => ({
 const LANG: Record<string, string> = {
   html: 'html', htm: 'html', css: 'css', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'jsx',
   ts: 'typescript', tsx: 'tsx', vue: 'vue', svelte: 'svelte', glsl: 'glsl', vert: 'glsl', frag: 'glsl', wgsl: 'wgsl',
-  json: 'json', md: 'markdown', sh: 'bash'
+  json: 'json', md: 'markdown', sh: 'bash', swift: 'swift'
 };
 export const langOf = (file: string) => LANG[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'text';
 
