@@ -21,6 +21,11 @@
   float bump(float x, float width) {
     return exp(-x*x/(width*width));
   }
+  float beam(float x, float y, float axis, float spread) {
+    float width = spread + .044 * smoothstep(0.,1.,y);
+    float feather = bump(x-axis,width);
+    return feather * (.63 + .37 * bump(x-axis,width*.42));
+  }
   void main() {
     vec2 p = vec2(uv.x, 1. - uv.y);
     float x = p.x;
@@ -36,7 +41,15 @@
     float ray = y + .38 * x + tilt * .04;
     vec3 air = mix(vec3(.016,.116,.184), vec3(.018,.302,.403), smoothstep(-.03,.86,ray));
     air += vec3(.036,.105,.124) * bump(ray - .78,.16);
-    air += vec3(.064,.147,.162) * smoothstep(.58,1.13,y);
+    air += vec3(.045,.116,.138) * smoothstep(.58,1.13,y);
+    float distanceFromCenter = length((p - vec2(.53,.43)) * vec2(1.1,.66));
+    air *= 1. - .27 * smoothstep(.28,.76,distanceFromCenter);
+    float angle = .39 + light * .17;
+    float beamAxis = .89 - y * angle;
+    float airyBeam = beam(x,y,beamAxis,.079) + .46*beam(x,y,beamAxis - .20,.041);
+    float distantHaze = bump(x - .84 + .63 * y + .06 * sin(y * 6.),.36)
+                      * smoothstep(.04,.80,y);
+    air += vec3(.043,.095,.131) * distantHaze + vec3(.040,.114,.145) * airyBeam;
 
     float travel = max(depth, 0.);
     float slow = exp(-travel / 98.);
@@ -46,8 +59,17 @@
     bulk = mix(bulk, vec3(.38,.60,.65), .48 * smoothstep(.63,1.22,ray));
     float shaft = bump(ray + .043 * sin(7. * x + t*.42) - 1.06 - light * .12,.11);
     float shaft2 = bump(ray - .70 + light * .07,.074);
+    // Continue the same incident rays below the waterline with a new direction.
+    // Snell's law for the air-to-water interface (n ≈ 1.333).
+    float normalAngle = atan(clamp(normal, -1.8, 1.8));
+    float refractedAngle = asin(sin(atan(-angle) - normalAngle) / 1.333) + normalAngle;
+    float underwaterAxis = beamAxis + (travel / size.y) * (tan(refractedAngle) + angle);
+    float opticalPath = travel / max(.43, cos(refractedAngle));
+    float transmitted = beam(x,y,underwaterAxis,.064) + .39*beam(x,y,underwaterAxis - .20,.033);
+    float waterLight = transmitted * exp(-opticalPath / 280.);
     float shade = bump(ray + .025 * cos(11. * x) - .91,.064);
     bulk += (shaft*.22 + shaft2*.071) * vec3(.65,.86,1.);
+    bulk += vec3(.078,.180,.211) * waterLight;
     bulk *= 1. - shade*.16;
 
     // A second projected line forms the visible thickness of the rolled crest.
@@ -66,7 +88,11 @@
     float shimmer = .5 + .5 * sin(19. * x + t * 1.6 + 13. * rim + normal * 2.9);
     float glint = pow(shimmer, 6.) * (.28 + .72 * clamp(abs(curve)*3.5 + impact*.5 + abs(normal)*.24,0.,1.));
     float reflection = bump(normal - tilt * .58 - .08 - light * .34,.35);
-    float rimLight = bump(depth, 1.2) * (.10 + .18 * reflection + .39 * glint);
+    float fresnel = .0204 + .9796 * pow(1. - max(0.,cos(atan(-angle) - normalAngle)),5.);
+    float specular = bump(normalAngle - light*.27 + .17,.24)
+                   * pow(.5 + .5*sin(x*32. + rim*14. - t*.7),9.);
+    float rimLight = bump(depth, 1.15) * (.093 + .16 * reflection + .38 * glint
+                     + .24*specular + 1.2*fresnel);
     float softLight = exp(-travel / 10.) * (.065 + .18*glint) * smoothstep(0.,2.,depth);
     bulk += vec3(.34,.89,1.) * (rimLight + softLight);
     bulk += vec3(.19,.76,1.) * wall * lens * (.14 + .32*impact);
@@ -169,6 +195,8 @@
     let clock = 0, last = 0, accumulator = 0, frame = 0;
     let reduced = false, active = true, width = 1, height = 1, scale = 1;
     let previousLabel = '', previousLabelY = 0;
+    let gesture, onInteract, pullEdge = 0, pullTarget = 0, pull = 0, pullSpeed = 0;
+    const pointerEvents = new AbortController();
 
     function impulse(center, strength, width) {
       for (let i = 0; i < count; i++) {
@@ -183,6 +211,8 @@
       tiltSpeed += ((target.tilt - tilt)*150 - tiltSpeed*17) * step;
       tilt += tiltSpeed * step;
       light += (target.light - light) * step * 9;
+      pullSpeed += ((pullTarget - pull) * 940 - pullSpeed * 41) * step;
+      pull += pullSpeed * step;
       const drive = clamp(tiltSpeed * 2.45 - target.force * 7.8, -13, 13);
       impact *= Math.exp(-step * 4.2);
       // Zero-gradient boundary conditions reflect each packet back into the tank.
@@ -205,7 +235,7 @@
       impact = Math.max(impact, Math.min(1, Math.abs(speed[0] - speed[count - 1]) * 1.7));
       return Math.max(activity, Math.abs(tiltSpeed)*.03, Math.abs(levelSpeed)*.03,
                       Math.abs(target.fill - fill), Math.abs(target.tilt - tilt)*.1,
-                      Math.abs(target.light - light)*.05, impact*.01);
+                      Math.abs(target.light - light)*.05, impact*.01, Math.abs(pullTarget - pull)*.002, Math.abs(pullSpeed)*.0002);
     }
 
     function geometry() {
@@ -217,7 +247,9 @@
       for (let i = 0; i < count; i++) {
         const x = i / (count - 1);
         const wall = Math.exp(-x * 43) + Math.exp(-(1 - x) * 43);
-        line[i] = reduced ? 0 : width * ((x - .5)*tilt + wave[i]) - (1.9 + impact*2.4)*wall;
+        const span = (x - pullEdge) / .088;
+        const held = pull * Math.exp(-span * span);
+        line[i] = reduced ? 0 : width * ((x - .5)*tilt + wave[i]) - (1.9 + impact*2.4)*wall + held;
         min = Math.min(min, line[i]);
         max = Math.max(max, line[i]);
       }
@@ -234,6 +266,7 @@
         else high = middle;
       }
       for (let i = 0; i < count; i++) line[i] = ((low + high) * .5 + line[i]) / height;
+      if (fraction <= .0001) line.fill(1.01);
       return fraction;
     }
 
@@ -322,7 +355,80 @@
     });
     resize.observe(canvas);
 
+    function applyMotion(slope, force, incidence) {
+      const nextTilt = clamp(slope, -1.65, 1.65);
+      const delta = nextTilt - target.tilt;
+      if (!reduced && Math.abs(delta) > .27) {
+        impulse(delta > 0 ? .04 : .96, delta * .31, .044);
+      }
+      target.tilt = nextTilt;
+      target.force = clamp(force, -1, 1);
+      target.light = clamp(incidence, -1, 1);
+      request();
+    }
+
+    let automaticMotion = [0, 0, 0];
+
+    function moveGesture(event) {
+      if (gesture?.id !== event.pointerId) return;
+      const rect = canvas.getBoundingClientRect();
+      if (gesture.edge !== undefined) {
+        const dy = event.clientY - gesture.y;
+        const inward = (event.clientX - gesture.x) * (gesture.edge === 0 ? 1 : -1);
+        pullTarget = clamp(-17 + dy * .94 - inward * .36, -58, 48);
+        request();
+      } else {
+        const input = clamp((event.clientX - rect.left) / rect.width - .5, -.5, .5) * 2.6;
+        applyMotion(input, 0, input * .55);
+      }
+    }
+
+    function endGesture(event) {
+      if (gesture?.id !== event.pointerId) return;
+      if (gesture.edge !== undefined) {
+        if (!reduced) {
+          // A quick tap still lifts the edge even if it ended between frames.
+          if (Math.abs(pull) < 6) pull = -12;
+          const release = -clamp(pull / 53, -.9, .9);
+          impulse(pullEdge, release, .062);
+          impact = Math.max(impact, Math.min(.85, Math.abs(release) * 1.4));
+        }
+        pullTarget = 0;
+        request();
+      } else {
+        applyMotion(...automaticMotion);
+      }
+      gesture = undefined;
+    }
+
+    const events = { signal: pointerEvents.signal };
+    canvas.addEventListener('pointerdown', event => {
+      if (gesture || reduced || !active || event.button !== 0 || !event.isPrimary) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const side = x < rect.width / 2 ? 0 : 1;
+      const edgeHeight = line[side * (count - 1)] * rect.height;
+      const nearWall = Math.min(x, rect.width - x) <= Math.min(54, rect.width * .18);
+      const nearWater = Math.abs(event.clientY - rect.top - edgeHeight) <= 78;
+      const edge = nearWall && nearWater && target.fill > 0 ? side : undefined;
+      onInteract?.();
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, edge };
+      if (edge !== undefined) {
+        if (pullEdge !== edge) pull = pullSpeed = 0;
+        pullEdge = edge;
+        pullTarget = -17;
+        impact = Math.max(impact, .22);
+      }
+      canvas.setPointerCapture(event.pointerId);
+      moveGesture(event);
+    }, events);
+    canvas.addEventListener('pointermove', moveGesture, events);
+    canvas.addEventListener('pointerup', endGesture, events);
+    canvas.addEventListener('pointercancel', endGesture, events);
+    canvas.addEventListener('lostpointercapture', endGesture, events);
+
     return {
+      onInteract(handler) { onInteract = handler; },
       setFill(value) {
         const nextFill = clamp(value, 0, 1);
         if (nextFill === target.fill) return;
@@ -338,20 +444,15 @@
         }
       },
       setMotion(slope, force = 0, incidence = 0) {
-        const nextTilt = clamp(slope, -1.65, 1.65);
-        const delta = nextTilt - target.tilt;
-        if (!reduced && Math.abs(delta) > .27) {
-          impulse(delta > 0 ? .04 : .96, delta * .31, .044);
-        }
-        target.tilt = nextTilt;
-        target.force = clamp(force, -1, 1);
-        target.light = clamp(incidence, -1, 1);
-        request();
+        automaticMotion = [slope, force, incidence];
+        if (!gesture || gesture.edge !== undefined) applyMotion(slope, force, incidence);
       },
       setReduced(value) {
         reduced = !!value;
         fill = target.fill;
         tilt = tiltSpeed = levelSpeed = impact = last = accumulator = 0;
+        gesture = undefined;
+        pull = pullTarget = pullSpeed = 0;
         wave.fill(0);
         speed.fill(0);
         cancelAnimationFrame(frame);
@@ -370,6 +471,7 @@
         active = false;
         cancelAnimationFrame(frame);
         resize.disconnect();
+        pointerEvents.abort();
         canvas.removeEventListener('webglcontextlost', contextLost);
         canvas.removeEventListener('webglcontextrestored', contextRestored);
         backup.remove();

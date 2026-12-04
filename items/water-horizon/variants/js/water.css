@@ -2,7 +2,7 @@
 body { margin: 0; background: #ebebf4; font-family: system-ui, sans-serif; }
 .water { width: min(100%, 430px); margin: auto; min-height: 100svh; background: #ebebf4; color: #0b3236; }
 .water--panel { position: relative; height: clamp(380px, 72svh, 645px); background: #062638; color: #f2fffb; isolation: isolate; overflow: hidden; }
-.water--panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.water--panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .water--panel canvas:focus-visible { outline: 2px solid #c6ffdd; outline-offset: -3px; }
 .water--head, .water--actions { position: absolute; inset-inline: 24px; pointer-events: none; }
 .water--head { top: clamp(42px, 9svh, 82px); }

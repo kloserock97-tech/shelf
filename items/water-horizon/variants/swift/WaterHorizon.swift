@@ -41,8 +41,6 @@ private struct WaterSurfaceView: UIViewRepresentable {
         webView.scrollView.isScrollEnabled = false
         webView.navigationDelegate = context.coordinator
         context.coordinator.view = webView
-        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.onPan(_:)))
-        webView.addGestureRecognizer(pan)
         webView.loadHTMLString("""
         <!doctype html><html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -83,7 +81,6 @@ private struct WaterSurfaceView: UIViewRepresentable {
         private var active = false
         private var reduced = false
         private var progress = 0.0
-        private var dragging = false
         private var sendingMotion = false
         private var lastSample: Double = 0
 
@@ -127,7 +124,7 @@ private struct WaterSurfaceView: UIViewRepresentable {
         }
 
         private func sendSample() {
-            guard !dragging, !sendingMotion, let sample = motion.deviceMotion, sample.timestamp != lastSample else { return }
+            guard !sendingMotion, let sample = motion.deviceMotion, sample.timestamp != lastSample else { return }
             lastSample = sample.timestamp
             let x = sample.gravity.x
             let y = -sample.gravity.y
@@ -144,27 +141,11 @@ private struct WaterSurfaceView: UIViewRepresentable {
             }
         }
 
-        @objc func onPan(_ gesture: UIPanGestureRecognizer) {
-            guard active && !reduced, let view else { return }
-            switch gesture.state {
-            case .began, .changed:
-                dragging = true
-                let slope = min(1.3, max(-1.3, Double(gesture.translation(in: view).x) / 110))
-                send(slope: slope, force: 0, light: slope * 0.55)
-            case .ended, .cancelled, .failed:
-                dragging = false
-                send(slope: 0, force: 0, light: 0)
-                sendSample()
-            default: break
-            }
-        }
-
         func stop() {
             timer?.invalidate()
             timer = nil
             motion.stopDeviceMotionUpdates()
             lastSample = 0
-            dragging = false
         }
     }
 }

@@ -6,7 +6,7 @@ export function mountWaterHorizon(container) {
   container.innerHTML = `
     <article class="water">
       <section class="water--panel" aria-label="Hydration">
-        <canvas tabindex="0" aria-label="Water surface. Drag or use the left and right arrows to tilt."></canvas>
+        <canvas tabindex="0" aria-label="Water surface. Tap or pull near the water at either wall. Drag in the center or use the arrow keys to tilt."></canvas>
         <header class="water--head"><h1>Water</h1><p role="status"></p></header>
         <div class="water--actions">
           <button type="button" data-add="150">+ 150 ml</button>
@@ -16,6 +16,7 @@ export function mountWaterHorizon(container) {
       </section>
       <section class="water--history">
         <h2>Today</h2><p role="status">No additions in this session</p>
+        <p class="water--hint">Touch the waterline at either wall and pull.</p>
         <button type="button" data-rock>Rock water</button>
         <button type="button" data-reset>Reset demo</button>
       </section>
@@ -35,7 +36,7 @@ export function mountWaterHorizon(container) {
   const surface = window.createWaterSurface(canvas, start / goal);
   const locale = new Intl.NumberFormat(document.documentElement.lang || 'en');
   let amount = start;
-  let pointer, manualUntil = 0, manualTimer = 0, rockFrame = 0;
+  let manualUntil = 0, manualTimer = 0, rockFrame = 0;
   let sensorTilt = 0, sensorForce = 0, sensorLight = 0, orientationTime = -Infinity;
   let enabled = false, visible = true, motionAttempt = 0;
 
@@ -58,7 +59,7 @@ export function mountWaterHorizon(container) {
     sensorLight = incidence;
     clearTimeout(motionAttempt);
     motion.textContent = 'Tilt on';
-    if (pointer === undefined && performance.now() >= manualUntil) restoreSensor();
+    if (performance.now() >= manualUntil) restoreSensor();
   }
 
   function rotate(x, y) {
@@ -148,25 +149,12 @@ export function mountWaterHorizon(container) {
     rockFrame = requestAnimationFrame(rockWater);
   }, options);
 
-  const drag = event => {
-    const rect = canvas.getBoundingClientRect();
-    const input = clamp((event.clientX - rect.left) / rect.width - .5, -.5, .5) * 2.6;
-    surface.setMotion(input, 0, input * .55);
-  };
-  canvas.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || media.matches) return;
+  surface.onInteract(() => {
     clearTimeout(manualTimer);
     cancelAnimationFrame(rockFrame);
-    pointer = event.pointerId;
-    canvas.setPointerCapture(pointer);
-    drag(event);
-  }, options);
-  canvas.addEventListener('pointermove', event => { if (pointer === event.pointerId) drag(event); }, options);
-  canvas.addEventListener('lostpointercapture', () => {
-    pointer = undefined;
     manualUntil = 0;
     restoreSensor();
-  }, options);
+  });
   canvas.addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key) || media.matches) return;
     event.preventDefault();
@@ -188,7 +176,6 @@ export function mountWaterHorizon(container) {
   const reduce = () => {
     if (media.matches) {
       stopMotion();
-      pointer = undefined;
       manualUntil = 0;
       clearTimeout(manualTimer);
       cancelAnimationFrame(rockFrame);
