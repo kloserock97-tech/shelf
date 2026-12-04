@@ -53,9 +53,9 @@
   });
 
   document.addEventListener('shelf-showcase', ({ detail }) => {
-    if (detail === 'preview') tray.preview('metrics');
+    if (detail === 'preview') tray.preview('metrics', false);
     if (detail === 'close') document.querySelector('.ct [popover]:popover-open')?.hidePopover();
-    if (detail === 'toggle') document.querySelector('[data-id="brief"] .ct-chipmain, [data-id="brief"].ct-chip')?.click();
+    if (detail === 'toggle') document.querySelector('[data-id="brief"] .ct-main')?.click();
   });
 
   // ?shot=1 — the poster: a prompt typed, the budget near its limit, the preview of the heaviest item open

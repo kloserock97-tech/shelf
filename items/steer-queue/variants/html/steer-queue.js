@@ -428,7 +428,7 @@
       else if (mode === 'running') pause();
       else if (mode === 'paused') resume();
     }
-    function restart() {
+    function restart(focus = true) {
       stop();
       mode = 'idle';
       cur = 0; hold = 0; clock = 0; taken = 0;
@@ -439,7 +439,7 @@
       [].forEach.call(sugg.children, function (b) { b.disabled = false; });
       paint();
       start();
-      dial.focus({ preventScroll: true });
+      if (focus) dial.focus({ preventScroll: true });
     }
 
     // ---------- painting ----------

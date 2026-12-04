@@ -106,6 +106,7 @@
       form.hidden = false;
       done.hidden = true;
     });
+    document.addEventListener('shelf-showcase', ({ detail }) => form.efc.preview(detail));
     // ?shot=1: poster frame after a send attempt, the name typed in, the email typo hint open with its fix
     if (new URLSearchParams(location.search).has("shot")) {
       document.documentElement.classList.add("is-shot");

@@ -182,8 +182,8 @@
     });
 
     document.addEventListener('shelf-showcase', ({ detail }) => {
-      if (detail === 'start') tour.start(0);
-      if (detail === 'next' && tour.open) tour.next();
+      if (detail === 'start') tour.preview(0);
+      if (detail === 'next' && tour.open) tour.preview(tour.index + 1);
       if (detail === 'close') tour.end();
     });
 

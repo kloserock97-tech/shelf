@@ -144,7 +144,7 @@
         } else {
           b.append(`${p.fix.label}: ${p.fix.value}`);
         }
-        b.addEventListener('click', () => applyFix(input, p.fix.value));
+        b.addEventListener('click', (event) => applyFix(input, p.fix.value, event.isTrusted));
         hintActs.append(b);
       }
       if (p.keep) {
@@ -167,8 +167,8 @@
       if (hint.matches(':popover-open')) hint.hidePopover();
     }
 
-    function applyFix(input, value) {
-      input.focus(); // first, so the fix button leaving the hint does not count as focus leaving it
+    function applyFix(input, value, focus = true) {
+      if (focus) input.focus(); // first, so the fix button leaving the hint does not count as focus leaving it
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       try { input.setSelectionRange(value.length, value.length); } catch { /* email and some other types have no caret API */ }
@@ -227,14 +227,24 @@
 
     function order() { return fields.filter((f) => problems.has(f)); }
 
+    let previewing = false;
+    function showProblem(target) {
+      if (previewing) {
+        last = target;
+        showHint(target, problems.get(target));
+        return;
+      }
+      target.scrollIntoView({ block: 'center', behavior: reduce.matches ? 'auto' : 'smooth' });
+      target.focus({ preventScroll: true });
+    }
+
     function goNext() {
       const list = order();
       if (!list.length) { form.requestSubmit(send); return; }
       // the next field to fix after the one the person was last in, in form order, wrapping round
       const from = fields.indexOf(last);
       const target = list.find((f) => fields.indexOf(f) > from) || list[0];
-      target.scrollIntoView({ block: 'center', behavior: reduce.matches ? 'auto' : 'smooth' });
-      target.focus({ preventScroll: true });
+      showProblem(target);
     }
 
     // --- events ---
@@ -253,9 +263,7 @@
       capsule.hidden = false;
       paintCapsule();
       say(`${problems.size} ${problems.size === 1 ? 'field needs' : 'fields need'} a fix.`);
-      const first = order()[0];
-      first.scrollIntoView({ block: 'center', behavior: reduce.matches ? 'auto' : 'smooth' });
-      first.focus({ preventScroll: true });
+      showProblem(order()[0]);
     });
 
     nextBtn.addEventListener('click', goNext);
@@ -295,6 +303,18 @@
     addEventListener('scroll', place, { passive: true });
 
     form.efc = {
+      preview(action) {
+        previewing = true;
+        try {
+          if (action === 'attempt') {
+            fields[0].value = 'Mara Lindqvist';
+            form.requestSubmit(send);
+          }
+          if (action === 'next') goNext();
+        } finally {
+          previewing = false;
+        }
+      },
       // show the state after a send attempt: optional values first, then the field to open
       attempt(values = {}, focusId) {
         for (const [id, v] of Object.entries(values)) { const el = form.querySelector(`#${id}`); if (el) el.value = v; }

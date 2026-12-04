@@ -145,11 +145,11 @@
       layout();
     }
 
-    function go(n) {
+    function go(n, focus = true) {
       if (n < 0 || n >= steps.length) return;
-      if (!resolve(steps[n])) return go(n + (n > index ? 1 : -1));
-      resolve(steps[n]).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-      if (!open) return begin(n);
+      if (!resolve(steps[n])) return go(n + (n > index ? 1 : -1), focus);
+      if (focus) resolve(steps[n]).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (!open) return begin(n, focus);
       const hop = document.startViewTransition && !reduce.matches && !still;
       if (hop) {
         const html = document.documentElement;
@@ -159,10 +159,10 @@
       } else {
         apply(n);
       }
-      card.focus({ preventScroll: true });
+      if (focus) card.focus({ preventScroll: true });
     }
 
-    function begin(n) {
+    function begin(n, focus) {
       open = true;
       lastFocus = document.activeElement;
       root.classList.add('aht-on');
@@ -175,7 +175,7 @@
         requestAnimationFrame(() => { spot.classList.remove('is-full', 'is-out'); });
       }
       requestAnimationFrame(aim);
-      card.focus({ preventScroll: true });
+      if (focus) card.focus({ preventScroll: true });
       document.addEventListener('keydown', onKey, true);
       document.addEventListener('click', onClick, true);
       addEventListener('resize', layout);
@@ -232,7 +232,8 @@
     const ro = new ResizeObserver(() => layout());
 
     return {
-      start: (n = 0) => { if (open) go(n); else go(n); },
+      start: (n = 0) => go(n),
+      preview: (n = 0) => go(n, false),
       next, prev, end,
       // a static frame for posters: no iris, no hop
       freeze(on = true) { still = on; root.classList.toggle('is-still', on); },

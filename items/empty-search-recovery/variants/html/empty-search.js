@@ -303,7 +303,7 @@
 
     inner.addEventListener('click', (e) => {
       const fix = e.target.closest('.esr-fix');
-      if (fix) return apply(Number(fix.dataset.i));
+      if (fix) return apply(Number(fix.dataset.i), e.isTrusted);
       if (e.target.closest('.esr-more')) { expanded = true; update({ keepExpanded: true }); }
     });
 
@@ -434,7 +434,7 @@
       }
     }
 
-    function apply(i) {
+    function apply(i, focus = true) {
       const m = last && last.moves && last.moves[i];
       if (!m) return;
       const typed = query;
@@ -444,7 +444,7 @@
       update({ say: false });
       status.textContent = `${m.label}: ${plural(m.n)}.`;
       // keep the keyboard somewhere sensible: the search field stays, the list is right below it
-      if (document.activeElement === document.body || !root.contains(document.activeElement)) input.focus({ preventScroll: true });
+      if (focus && (document.activeElement === document.body || !root.contains(document.activeElement))) input.focus({ preventScroll: true });
     }
 
     update();

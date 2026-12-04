@@ -6,6 +6,7 @@ interface Preview {
   play: HTMLButtonElement;
   frame?: HTMLIFrameElement;
   visible: boolean;
+  canPlay: boolean;
   nearby: number;
   loaded: boolean;
   showcase?: ReturnType<typeof createShowcase>;
@@ -19,6 +20,7 @@ const PRELOAD_MARGIN = 480;
 const MAX_PRELOAD_FRAMES = 9;
 const MAX_PRELOAD_GPU_FRAMES = 2;
 const SCROLL_IDLE = 180;
+const PLAY_VISIBILITY = 0.5;
 
 const saveData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
 
@@ -43,7 +45,7 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
     const play = player.querySelector<HTMLButtonElement>('[data-inline-play]');
     if (!play) continue;
     play.hidden = !reduceMotion.matches && !saveData();
-    previews.set(player, { player, play, visible: false, nearby: 0, loaded: false, requested: false, focusOnReady: false, failed: false });
+    previews.set(player, { player, play, visible: false, canPlay: false, nearby: 0, loaded: false, requested: false, focusOnReady: false, failed: false });
   }
   if (!previews.size) return () => {};
 
@@ -129,7 +131,7 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
 
   function update(preview: Preview) {
     if (preview.loaded && (!scrollTimer || !preview.visible || preview.requested)) reveal(preview);
-    preview.showcase?.setPlaying(preview.visible && preview.player.hasAttribute('data-ready') && !document.hidden && !reduceMotion.matches);
+    preview.showcase?.setPlaying(preview.canPlay && preview.player.hasAttribute('data-ready') && !scrollTimer && !document.hidden && !reduceMotion.matches);
   }
 
   function sync() {
@@ -177,9 +179,10 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
         preview.showcase?.reset();
       }
       preview.visible = entry.isIntersecting;
+      preview.canPlay = entry.intersectionRatio >= PLAY_VISIBILITY;
     }
     sync();
-  });
+  }, { threshold: [0, PLAY_VISIBILITY] });
   const preload = new IntersectionObserver((entries) => {
     for (const entry of entries) previews.get(entry.target as HTMLElement)!.nearby = entry.intersectionRatio;
     sync();
@@ -210,6 +213,7 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
   reduceMotion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('scroll', () => {
+    if (!scrollTimer) for (const preview of active) preview.showcase?.setPlaying(false);
     clearTimeout(scrollTimer);
     scrollTimer = window.setTimeout(() => {
       scrollTimer = 0;

@@ -167,7 +167,7 @@
     kick();
   }
 
-  function close() {
+  function close(focus = true) {
     if (!S.committed) return;
     S.committed = false; S.peeked = false;
     lift.to = 0; grow.to = 0;
@@ -175,7 +175,7 @@
     sheet.setAttribute('aria-hidden', 'true');
     sheet.removeAttribute('role');
     sheet.removeAttribute('aria-modal');
-    S.returnFocus = true;
+    S.returnFocus = focus;
     emit('peekclose');
     kick();
   }
@@ -313,7 +313,7 @@
 
   function onKeyDown(e) {
     if (S.committed) {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') { e.preventDefault(); close(e.isTrusted); }
       else if (e.key === 'Tab') trap(e);
       return;
     }
@@ -328,8 +328,9 @@
 
   function onKeyUp(e) {
     if ((e.key !== ' ' && e.key !== 'Spacebar') || S.kind !== 'key') return;
-    if (S.committed && document.activeElement !== closeBtn) closeBtn.focus({ preventScroll: true });
-    else release();
+    if (S.committed) {
+      if (e.isTrusted && document.activeElement !== closeBtn) closeBtn.focus({ preventScroll: true });
+    } else release();
   }
 
   function trap(e) {

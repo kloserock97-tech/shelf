@@ -1,4 +1,4 @@
-type Action = string | ((scene: Document) => void);
+type Action = string | ((scene: Document) => void) | null;
 type Step = readonly [number, Action];
 
 const step = (action: Action, delay = 900): Step => [delay, action];
@@ -48,12 +48,12 @@ const scenes: Partial<Record<string, readonly Step[]>> = {
   'chart-skeleton-morph': [step('.sim__replay', 650), step('[data-answer="empty"]', 3300), step('[data-answer="data"]', 2600)],
   'confidence-underline': [step(call('date'), 650), step(call('budget'), 1750), step(call('close'), 1750)],
   'context-tray': [step(call('preview'), 750), step(call('close'), 2200), step(call('toggle'), 450), step(call('toggle'), 1400)],
-  'copy-address-button': [step('.copy-address', 750), step(() => {}, 2800)],
+  'copy-address-button': [step('.copy-address', 750), step(null, 2800)],
   'crt-screen-shader': [step('[data-preset="strong"]', 600), step('[data-preset="subtle"]', 1800)],
   'cursor-parallax': sway('[data-cursor-parallax]'),
   'drum-picker': [step(call('forward'), 750), step(call('forward'), 1400), step(call('back'), 1300), step(call('back'), 1300)],
   'empty-search-recovery': [step(value('#search input', 'rain jakcet'), 650), step('.esr-fix', 1900), step(value('#search input', ''), 1800)],
-  'error-fix-capsule': [step('.efc__send', 650), step('.efc-capsule__next', 1400), step('.efc-capsule__next', 1400), step('.demo-btn', 1600)],
+  'error-fix-capsule': [step(call('attempt'), 650), step('.efc-fix', 1500), step(call('next'), 950), step('.efc-fix', 1300), step('.demo-btn', 1800)],
   'feedforward-action': [step(call('sort'), 650), step(call('mark'), 1700), step(call('clear'), 1600)],
   'fluted-glass-panel': [step(value('[name="refraction"]', '1.45'), 800), step(value('[name="refraction"]', '0.85'), 2100)],
   'genui-stream-widget': [step(call('replay'), 650), step(call('finish'), 13500)],
@@ -69,7 +69,7 @@ const scenes: Partial<Record<string, readonly Step[]>> = {
   'line-icons': clickSeries('[data-size="32"]', '[data-weight="2"]', '[data-size="20"]', '[data-weight="1.25"]'),
   'liquid-lens-segmented': clickSeries('[value="week"]', '[value="quarter"]', '[value="year"]', '[value="month"]'),
   'minimizing-tab-bar': [step(scroll(.65, '#panel-home'), 650), step(scroll(0, '#panel-home'), 1600), step('#tab-library', 650), step('#tab-home', 1600)],
-  'morph-progress': [step('#start', 1000), step('#fail', 2800), step('#retry', 1500), step(() => {}, 21500)],
+  'morph-progress': [step('#start', 1000), step('#fail', 2800), step('#retry', 1500), step(null, 21500)],
   'morph-state-icons': clickSeries('[data-msi="play-pause"]', '[data-msi="menu-close"]', '[data-msi="menu-close"]', '[data-msi="plus-check"]', '[data-msi="heart"]'),
   'morphing-island': [step('#bTimer', 650), step('#bUpload', 1300), step('#bExpand', 1750), step('#bClear', 2200)],
   'multi-pull': [step(call('search'), 650), step(call('close-search'), 1750), step(call('compose'), 900), step(call('close-compose'), 1900)],
@@ -119,7 +119,7 @@ export function createShowcase(scene: Document, slug: string, onInterrupt: () =>
     timer = window.setTimeout(() => {
       timer = 0;
       if (typeof action === 'string') scene.querySelector<HTMLElement>(action)?.click();
-      else action(scene);
+      else action?.(scene);
       cursor = (cursor + 1) % sequence.length;
       schedule();
     }, delay);

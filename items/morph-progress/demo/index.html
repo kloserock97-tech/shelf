@@ -239,12 +239,12 @@
     setStage('prepare');
     run();
   });
-  $('fail').addEventListener('click', () => {
+  $('fail').addEventListener('click', (event) => {
     sim.failed = sim.stage;
     stop();
     setStage('error');
     say(`Upload failed. ${$('detail').textContent}`);
-    $('retry').focus();
+    if (event.isTrusted) $('retry').focus({ preventScroll: true });
   });
   $('retry').addEventListener('click', () => {
     const from = sim.failed;

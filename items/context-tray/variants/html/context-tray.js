@@ -360,7 +360,7 @@
       });
       pop.appendChild(mv);
     }
-    function openPop(it) {
+    function openPop(it, focus = true) {
       if (popFor && els[popFor.id]) { els[popFor.id].li.style.removeProperty('anchor-name'); els[popFor.id].more.setAttribute('aria-expanded', 'false'); }
       popFor = it;
       fillPop(it);
@@ -370,7 +370,7 @@
       if (!popOpen()) pop.showPopover();
       if (!ANCHOR) place();
       var first = pop.querySelector('.ct-btn');
-      if (first) first.focus({ preventScroll: true });
+      if (focus && first) first.focus({ preventScroll: true });
     }
     function closePop() { if (popOpen()) pop.hidePopover(); }
     function place() {
@@ -634,7 +634,7 @@
     return {
       getState: function () { return getState(); },
       add: add,
-      preview: function (itemId) { if (byId[itemId]) openPop(byId[itemId]); },
+      preview: function (itemId, focus = true) { if (byId[itemId]) openPop(byId[itemId], focus); },
       setText: function (t) { ta.value = t; fit(); update(); },
       setBudget: function (b) { budget = Math.max(1, b | 0); update(); }
     };
