@@ -91,11 +91,11 @@
       );
     }
 
-    function choose(item, animate) {
+    function choose(item, animate, persist = false) {
       items.forEach((i) => i.setAttribute('aria-checked', String(i === item)));
       setLabel(item.dataset.label ?? item.textContent.trim(), animate);
       main.dataset.value = item.dataset.value;
-      if (key) store.set(key, item.dataset.value);
+      if (key && persist) store.set(key, item.dataset.value);
     }
 
     function run() {
@@ -124,7 +124,7 @@
     menu.addEventListener('click', (e) => {
       const item = e.target.closest('.spb__item');
       if (!item) return;
-      choose(item, e.isTrusted);
+      choose(item, true, e.isTrusted);
       menu.hidePopover();
       if (e.isTrusted) main.focus({ preventScroll: true });
       run();
