@@ -11,9 +11,14 @@ const MEAL = {
 };
 const GLIDE = 'cubic-bezier(.27,.02,.19,1)';
 const SOFT = 'cubic-bezier(.38,0,.23,1)';
+const COUNT_DURATION = 1180;
 const DAYS = [
   ['ПН', 30], ['ВТ', 1], ['СР', 2], ['ЧТ', 3], ['ПТ', 4], ['СБ', 5], ['ВС', 6],
 ];
+
+function bowlIcon() {
+  return '<span class="meal-icon"><i class="meal-leaf meal-leaf-left"></i><i class="meal-leaf meal-leaf-right"></i><i class="meal-tomato"></i><i class="meal-bowl"></i></span>';
+}
 
 function markup() {
   return `
@@ -27,18 +32,18 @@ function markup() {
       </section>
       <div class="meal-scroll">
         <section class="meal-summary" aria-label="Дневные показатели">
-          <div class="meal-energy"><strong>${MEAL.kcal}</strong><span>/ 2 571 ккал</span></div>
+          <div class="meal-energy"><strong data-energy>0</strong><span>/ 2 571 ккал</span></div>
           <div class="meal-macros">${MEAL.macros.map(macro => `
             <div><span>${macro.name}</span>
-              <i style="--macro:${macro.color};--progress:${macro.amount / macro.goal * 100}%" aria-hidden="true"></i>
-              <p><b>${macro.amount}</b> / ${macro.goal} г</p></div>`).join('')}
+              <i style="--macro:${macro.color}" aria-hidden="true"></i>
+              <p><b data-amount>0</b> / ${macro.goal} г</p></div>`).join('')}
           </div>
         </section>
         <section class="meal-breakfast" hidden>
           <h2>ЗАВТРАК</h2>
           <article class="meal-card">
             <div class="meal-icon-slot" aria-hidden="true">
-              <span class="meal-icon"><i></i><i></i><i></i></span>
+              ${bowlIcon()}
             </div>
             <div class="meal-copy">
               <h3 class="meal-reveal"><span>${MEAL.title}</span></h3>
@@ -76,6 +81,9 @@ function markup() {
       <img class="meal-photo-bg" src="${SALAD}" alt="">
       <img class="meal-food" src="${SALAD}" alt="">
       <div class="meal-particles"></div>
+    </div>
+    <div class="meal-morph" aria-hidden="true" hidden>
+      <div class="meal-morph-photo"></div>${bowlIcon()}
     </div>
     <div class="meal-touch" aria-hidden="true" hidden></div>
     <span class="meal-visually-hidden" role="status"></span>`;
@@ -115,14 +123,22 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
   const diary = $('.meal-diary'), entry = $('.meal-entry'), picker = $('.meal-picker');
   const shade = $('.meal-shade'), strip = $('.meal-scroll'), breakfast = $('.meal-breakfast');
   const flight = $('.meal-flight'), food = $('.meal-food'), photo = $('.meal-photo-bg');
-  const particles = $('.meal-particles'), icon = $('.meal-icon'), ring = $('.meal-touch');
+  const particles = $('.meal-particles'), icon = $('.meal-icon-slot .meal-icon'), ring = $('.meal-touch');
+  const morph = $('.meal-morph'), morphPhoto = $('.meal-morph-photo');
+  const morphBowl = $('.meal-morph .meal-bowl');
+  const morphLeaves = [...morph.querySelectorAll('.meal-leaf, .meal-tomato')];
+  const summary = $('.meal-summary'), energy = $('[data-energy]');
+  const amounts = [...summary.querySelectorAll('[data-amount]')];
+  const bars = [...summary.querySelectorAll('.meal-macros i')];
+  const formatter = new Intl.NumberFormat('ru-RU');
   const status = $('[role="status"]');
   const add = $('[data-action="add"]'), photos = $('[data-action="photos"]');
   const selected = $('[data-action="select"]');
   const selectImage = selected.querySelector('img');
   const heading = $('.meal-copy h3'), detail = $('.meal-detail');
   const extra = $('.meal-card-macros'), stamp = $('.meal-card time');
-  const layers = [entry, picker, shade, strip, breakfast, flight, food, photo, icon, ring, selectImage, heading, detail, extra, stamp];
+  const resultLayers = [strip, breakfast, flight, food, photo, icon, morph, morphPhoto,
+    morphBowl, ...morphLeaves, heading, detail, extra, stamp];
   let state = 'diary';
   let busy = false;
   prepareParticles(particles, reducedMotion);
@@ -178,12 +194,7 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
   }
 
   async function openEntry() {
-    for (const node of layers) reset(node);
-    particles.classList.remove('is-dispersing');
-    photo.classList.remove('is-eroding');
-    breakfast.hidden = true;
-    flight.hidden = true;
-    status.textContent = '';
+    for (const node of [entry, picker, shade, selectImage]) reset(node);
     touch(add);
     activate('entry');
     entry.hidden = false;
@@ -225,6 +236,85 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
     }
   }
 
+  function showTotals(progress) {
+    const kcal = formatter.format(Math.round(MEAL.kcal * progress));
+    if (energy.textContent !== kcal) energy.textContent = kcal;
+    MEAL.macros.forEach((macro, index) => {
+      const grams = String(Math.round(macro.amount * progress));
+      if (amounts[index].textContent !== grams) amounts[index].textContent = grams;
+      bars[index].style.setProperty('--progress', `${macro.amount * progress / macro.goal * 100}%`);
+      bars[index].style.setProperty('--minimum', `${2 * progress}cqw`);
+    });
+  }
+
+  function countTotals() {
+    if (reducedMotion || signal.aborted) {
+      if (!signal.aborted) showTotals(1);
+      return Promise.resolve();
+    }
+    summary.classList.add('is-counting');
+    return new Promise(resolve => {
+      let frame;
+      let started;
+      function finish() {
+        cancelAnimationFrame(frame);
+        signal.removeEventListener('abort', finish);
+        summary.classList.remove('is-counting');
+        resolve();
+      }
+      function tick(now) {
+        started ??= now;
+        const elapsed = Math.min((now - started) / COUNT_DURATION, 1);
+        showTotals(1 - (1 - elapsed) ** 2.05);
+        if (elapsed < 1) frame = requestAnimationFrame(tick);
+        else finish();
+      }
+      signal.addEventListener('abort', finish, { once: true });
+      frame = requestAnimationFrame(tick);
+    });
+  }
+
+  async function formThumbnail() {
+    if (reducedMotion) {
+      flight.hidden = true;
+      await animate(icon, [{ opacity: 1 }, { opacity: 1 }], 0);
+      return;
+    }
+    const target = measure($('.meal-icon-slot'));
+    morph.style.cssText = `left:${target.x}px;top:${target.y}px;width:${target.w}px`;
+    morph.hidden = false;
+    flight.hidden = true;
+    await Promise.all([
+      animate(morph, [
+        { clipPath: 'inset(0 round 50%)', transform: 'translate(-50%,-50%) scale(1,1.045)', backgroundColor: '#f5eedc' },
+        { clipPath: 'inset(0 round 39%)', transform: 'translate(-50%,-50%) scale(1.1,.93)', backgroundColor: '#edf4db', offset: .38 },
+        { clipPath: 'inset(0 round 24%)', transform: 'translate(-50%,-50%) scale(.99,1.035)', backgroundColor: '#e8f7ee', offset: .78 },
+        { clipPath: 'inset(0 round 27.5%)', transform: 'translate(-50%,-50%) scale(1)', backgroundColor: '#e8f7ee' },
+      ], 620),
+      animate(morphPhoto, [
+        { opacity: 1, transform: 'rotate(0deg) scale(1)' },
+        { opacity: .9, transform: 'rotate(-7deg) scale(.94)', offset: .40 },
+        { opacity: 0, transform: 'rotate(-14deg) scale(.72)' },
+      ], 430),
+      animate(morphBowl, [
+        { opacity: 0, transform: 'translateY(17%) scale(.72,.3)' },
+        { opacity: 1, transform: 'translateY(-6%) scale(1.05,1.08)', offset: .71 },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], 355, { delay: 220 }),
+      ...morphLeaves.map((piece, i) => {
+        const angle = [72, -54, 0][i];
+        return animate(piece, [
+          { opacity: 0, transform: `translateY(70%) rotate(${angle - 26}deg) scale(.25)` },
+          { opacity: 1, transform: `translateY(-11%) rotate(${angle + 8}deg) scale(1.12)`, offset: .70 },
+          { opacity: 1, transform: `translateY(0) rotate(${angle}deg) scale(1)` },
+        ], 300, { delay: 253 + i * 45 });
+      }),
+    ]);
+    if (signal.aborted) return;
+    await animate(icon, [{ opacity: 1 }, { opacity: 1 }], 0);
+    morph.hidden = true;
+  }
+
   async function addSelection() {
     const source = measure(selected);
     const screen = root.getBoundingClientRect();
@@ -238,6 +328,13 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
       { transform: 'scale(1)' }], 390);
     if (signal.aborted) return;
 
+    for (const node of resultLayers) reset(node);
+    particles.classList.remove('is-dispersing');
+    photo.classList.remove('is-eroding');
+    breakfast.hidden = true;
+    morph.hidden = true;
+    showTotals(0);
+    status.textContent = '';
     flight.hidden = false;
     flight.style.width = `${size}px`;
     selectImage.style.opacity = '0';
@@ -276,21 +373,23 @@ export function mountFoodPhotoAdd(host, { reducedMotion = matchMedia('(prefers-r
     ], 1040, { delay: 365 });
     const travel = animate(food, [
       { transform: 'translate3d(0,0,0) scale(1)' },
-      { transform: `translate3d(${-center.x * .25}px,${-screen.height * .095}px,0) scale(.71)`, offset: .42 },
-      { transform: `translate3d(${target.x - center.x}px,${target.y - center.y}px,0) scale(${scale})` },
+      { transform: `translate3d(${-center.x * .25}px,${-screen.height * .095}px,0) rotate(-8deg) scale(.71)`, offset: .42 },
+      { transform: `translate3d(${target.x - center.x + target.w * .19}px,${target.y - center.y - target.w * .43}px,0) rotate(3deg) scale(${scale * 1.17})`, offset: .84 },
+      { transform: `translate3d(${target.x - center.x}px,${target.y - center.y}px,0) rotate(0deg) scale(${scale})` },
     ], 1040, { delay: 470, easing: SOFT });
 
-    await Promise.all([
-      fadeBackdrop, settle, travel,
+    const staged = Promise.all([
+      fadeBackdrop, settle,
       animate(shade, [{ opacity: .19 }, { opacity: 0 }], 1000, { delay: 380 }),
       animate(breakfast, [{ opacity: 0 }, { opacity: 1 }], 560, { delay: 725 }),
-      animate(food, [{ opacity: 1 }, { opacity: 0 }], 170, { delay: 1340 }),
-      animate(icon, [{ opacity: 0, transform: 'scale(.91)' }, { opacity: 1, transform: 'scale(1)' }], 200, { delay: 1350 }),
       reveal(heading, 490, 1300),
       reveal(detail, 620, 1810),
       animate(extra, [{ opacity: 0 }, { opacity: 1 }], 230, { delay: 2300 }),
       animate(stamp, [{ opacity: 0 }, { opacity: 1 }], 230, { delay: 2300 }),
     ]);
+    await travel;
+    if (signal.aborted) return;
+    await Promise.all([staged, formThumbnail(), countTotals()]);
     if (signal.aborted) return;
     flight.hidden = shade.hidden = true;
     particles.classList.remove('is-dispersing');
