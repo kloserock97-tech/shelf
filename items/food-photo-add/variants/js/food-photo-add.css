@@ -1,0 +1,59 @@
+.food-motion {
+  inline-size: min(100%, max(215px, calc((100svh - 65px) * .4625)), 450px);
+  display: grid;
+  gap: 8px;
+  color-scheme: light;
+  font: 500 13px/1.25 system-ui, sans-serif;
+  color: #252a37;
+}
+
+.food-motion__screen {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 16px;
+  background: #edf3fa;
+}
+
+.food-motion__controls {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 41px;
+  align-items: center;
+  gap: 6px;
+}
+
+.food-motion__play {
+  min-block-size: 32px;
+  border: 1px solid #c4d5ef;
+  border-radius: 9px;
+  background: #f2f6ff;
+  color: #203163;
+  font: inherit;
+  cursor: pointer;
+}
+
+.food-motion__seek {
+  inline-size: 100%;
+  margin: 0;
+  accent-color: #376cf1;
+}
+
+.food-motion__time {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.food-motion__play:focus-visible,
+.food-motion__seek:focus-visible {
+  outline: 2px solid #376cf1;
+  outline-offset: 2px;
+}
+
+.food-motion__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
