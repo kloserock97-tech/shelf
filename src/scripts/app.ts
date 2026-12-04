@@ -397,7 +397,10 @@ function renderFavs() {
     b.setAttribute('aria-label', tr(on ? 'favRemove' : 'favAdd', { title }));
   });
   const count = $('[data-count="favorites"]');
-  if (count) count.textContent = favs.size ? String(favs.size) : '';
+  if (count) {
+    const available = [...favs].filter((slug) => BY_SLUG.has(slug)).length;
+    count.textContent = available ? String(available) : '';
+  }
 }
 function toggleFav(slug: string) {
   const on = !favs.has(slug);
@@ -1054,6 +1057,7 @@ const article = $('[data-item]');
 const itemCtl = article ? initItem(article) : null;
 if (article) { initCrumbs(); void initNeighbours(article.dataset.item!); }
 renderFavs();
+if (html.dataset.index) void indexReady.then(renderFavs);
 requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('sb-noanim')));
 
 document.addEventListener('keydown', (e) => {
