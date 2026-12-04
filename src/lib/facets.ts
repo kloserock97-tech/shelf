@@ -14,7 +14,7 @@ export const FACETS: { id: FacetId; key: Key; param: string }[] = [
 // The list has two settings, as in Finder or Linear: how cards are grouped and in what order.
 // Groups: sections by kind group (Interface, Animation, Graphics, Pages & tools), the way a store's browse page does;
 // tasks, by each piece's main job; or one flat grid. Order holds inside every group.
-// All items opens in sections ordered by kind; every other list opens flat, newest first.
+// Lists open flat, newest first. Sections and shelves are available from the view menu.
 // The address names a setting only when it differs from the page's own default.
 export type SortId = 'new' | 'updated' | 'az' | 'type';
 export const SORTS: { id: SortId; key: Key; param: string }[] = [
@@ -37,10 +37,10 @@ export const VIEWS: { id: ViewId; key: Key; param: string }[] = [
   { id: 'shelves', key: 'viewShelves', param: 'shelves' },
   { id: 'grid', key: 'viewGrid', param: 'grid' }
 ];
-export const defaultView = (mode: string): ViewId => (mode === 'all' ? 'shelves' : 'grid');
+export const defaultView = (): ViewId => 'grid';
 export type ListMode = 'all' | 'type' | 'favorites' | 'collection';
-export const defaultSort = (mode: string): SortId => (mode === 'all' ? 'type' : 'new');
-export const defaultGroup = (mode: string): GroupId => (mode === 'all' ? 'section' : 'none');
+export const defaultSort = (): SortId => 'new';
+export const defaultGroup = (): GroupId => 'none';
 // On a kind's own page neither sections nor the order by kind mean anything
 export const sortsFor = (mode: string) => SORTS.filter((s) => s.id !== 'type' || mode !== 'type');
 export const groupsFor = (mode: string) => GROUPINGS.filter((g) => g.id !== 'section' || mode !== 'type');

@@ -29,6 +29,7 @@ async function open(ctx, rel) {
 
 for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
+  await ctx.addInitScript(() => localStorage.setItem('shelf:theme', 'system'));
   for (const rel of PAGES) {
     const { page, errors, status } = await open(ctx, rel);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -49,6 +50,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   const { page } = await open(ctx, '');
   const cards = await page.locator('.sh-card:not([hidden])').count();
   check(cards > 0, 'the library shows no cards');
+  check((await page.locator('html').getAttribute('data-theme')) === 'dark', 'a new session should start in the dark theme');
   await page.keyboard.press('Control+k');
   check(await page.locator('#palette').isVisible(), '⌘K does not open the palette');
   await page.keyboard.type('grass');
@@ -130,7 +132,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.locator('[data-theme-switch] .sh-seg__opt', { hasText: 'Auto' }).click();
   await page.keyboard.press('Escape');
   check(await page.locator('#profile-menu').isHidden(), 'Esc does not close the profile menu');
-  // Sidebar style: attached (macOS 27) touches the window edges and survives a reload; floating sits 8px in.
+  // Attached touches the window edges and survives a reload; floating uses the shell gutter.
   const box = () => page.evaluate(() => { const r = document.querySelector('#sidebar').getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; });
   await page.locator('[data-action="profile-menu"]').click();
   await page.locator('[data-sidebar-style] .sh-seg__opt', { hasText: 'Attached' }).click();
@@ -145,7 +147,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.locator('[data-sidebar-style] .sh-seg__opt', { hasText: 'Floating' }).click();
   await page.waitForTimeout(500);
   await page.keyboard.press('Escape');
-  check((await box()) === '8,8', `a floating sidebar should sit 8px from the window edges, got ${await box()}`);
+  check((await box()) === '16,16', `a floating sidebar should sit 16px from the window edges, got ${await box()}`);
   await page.locator('section[data-section] .sh-sb__heading >> nth=0').click();
   await page.reload();
   await page.waitForTimeout(300);
@@ -157,12 +159,14 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.keyboard.press('Escape');
   const edge = await page.locator('.sh-sb__edge').boundingBox();
   if (check(Boolean(edge), 'the sidebar has no resize edge')) {
+    const before = await width();
     await page.mouse.move(edge.x + edge.width / 2, edge.y + 40);
     await page.mouse.down();
     await page.mouse.move(edge.x + 50, edge.y + 40, { steps: 6 });
     await page.mouse.up();
-    await page.waitForTimeout(100);
-    check((await width()) >= 280, `dragging the edge does not widen the sidebar (got ${await width()})`);
+    await page.waitForTimeout(450);
+    const after = await width();
+    check(Math.abs(after - before - 50) <= 3, `dragging the edge by 50px changed the width from ${before}px to ${after}px`);
     await page.locator('.sh-sb__edge').dblclick();
   }
   await page.close();

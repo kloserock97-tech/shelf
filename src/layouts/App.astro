@@ -63,7 +63,7 @@ const alt = page === 'not-found' ? (lang === 'en' ? url('ru/404/') : url('')) : 
         d.classList.add("sb-noanim");
         try {
           var t = localStorage.getItem("shelf:theme");
-          if (t === "light" || t === "dark") d.dataset.theme = t;
+          if (t !== "system") d.dataset.theme = t === "light" ? "light" : "dark";
           if (localStorage.getItem("shelf:sidebar") === "rail") d.classList.add("sidebar-rail");
           if (localStorage.getItem("shelf:sidebar-style") === "attached") d.classList.add("sb-attached");
           var w = Number(localStorage.getItem("shelf:sidebar-width"));

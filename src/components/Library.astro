@@ -5,9 +5,9 @@ import ShelfArt from './ShelfArt.astro';
 import CollTile from './CollTile.astro';
 import { type Item, itemUrl, posterUrl, subtitle } from '../lib/items';
 import { GROUPS, TYPES, typeOf, typeAbout, typeLabel, groupLabel, type TypeDef } from '../lib/taxonomy';
-import { t, itemsWord, type Lang } from '../lib/i18n';
+import { t, type Lang } from '../lib/i18n';
 import { lurl } from '../lib/url';
-import { FACETS, VIEWS, defaultSort, defaultGroup, defaultView, sortsFor, groupsFor } from '../lib/facets';
+import { FACETS, SORTS, VIEWS, defaultSort, defaultGroup, defaultView, sortsFor, groupsFor } from '../lib/facets';
 import { COLLECTIONS, JOBS, nameOf, aboutOf, type CollectionDef } from '../lib/curation';
 
 interface Props {
@@ -28,24 +28,22 @@ const techs = [...techCount.entries()]
   .filter(([, n]) => n >= 2 && n <= items.length * CHIP_SHARE)
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
 const filterable = mode !== 'favorites';
+const quickTypes = mode === 'all'
+  ? ['button', 'control', 'navigation', 'card', 'text', 'transition'].map(typeOf).filter((ty) => items.some((i) => i.data.type === ty.id))
+  : [];
 // Web / Mobile only where there is something for a phone to show
 const hasMobile = items.some((i) => i.data.platform.includes('mobile'));
-// All items opens in sections by kind group, a header over each (its name, how many, links to its kinds); library.ts
-// keeps them in step with filters and the view menu. Rendered in that order already, so nothing moves when the script
-// runs. Headers for grouping by task wait at the end of the grid until that grouping is picked.
-const firstSort = defaultSort(mode);
-const firstGroup = defaultGroup(mode);
-const firstView = defaultView(mode);
-const sectioned = mode !== 'type';
+// Group headings are available for the view menu. The initial grid follows the library's newest-first order.
+const firstSort = defaultSort();
+const firstGroup = defaultGroup();
+const firstView = defaultView();
 const jobHeads = JOBS.map((j) => ({ j, n: items.filter((i) => i.data.jobs[0] === j.id).length })).filter((x) => x.n);
-const typeIndex = new Map(TYPES.map((ty, i) => [ty.id as string, i]));
-const byKind = (a: Item, b: Item) => (typeIndex.get(a.data.type)! - typeIndex.get(b.data.type)!) || a.data.title.localeCompare(b.data.title, lang);
-const sections = sectioned
+const sections = mode !== 'type'
   ? GROUPS.map((g) => {
       const inGroup = items.filter((i) => typeOf(i.data.type).group === g.id);
       const kinds = TYPES.filter((ty) => ty.group === g.id && inGroup.some((i) => i.data.type === ty.id));
-      return { group: g, kinds, items: firstSort === 'type' ? [...inGroup].sort(byKind) : inGroup };
-    }).filter((s) => s.items.length)
+      return { group: g, kinds, count: inGroup.length };
+    }).filter((s) => s.count)
   : [];
 
 // The library opens on one featured piece, shown big like a shelf in a shop window.
@@ -68,34 +66,82 @@ const rail = mode === 'all' ? collTiles : [];
 // Empty Favorites is a place to start, as Mobbin's empty Saved: the three biggest collections as tiles, and the way
 // to the shelf.
 const starters = mode === 'favorites' ? [...collTiles].sort((a, b) => b.n - a.n).slice(0, 3) : [];
-// A kind or a collection opens with a fan of its own covers: the colour comes from the content, not from the chrome.
-const covers = mode === 'type' || mode === 'collection' ? items.map((i) => posterUrl(i)).filter((u): u is string => Boolean(u)).slice(0, 3) : [];
+const intro = type ? typeAbout(type, lang) : collection ? aboutOf(collection, lang) : mode === 'all' ? t(lang, 'catalogIntro') : '';
 // Summaries and notes are written in Russian; say so to screen readers on English pages.
 const contentLang = lang === 'ru' ? undefined : 'ru';
 ---
-<header class="sh-toolbar">
-  <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm sh-sidebar-toggle" type="button" data-action="sidebar-toggle" aria-label={t(lang, 'showSidebar')}><Icon name="PanelLeft" /></button>
+<header class="sh-library-head">
   <h1 class="sh-toolbar__title">{title} <span class="sh-toolbar__count" data-count="visible">{filterable ? items.length : ''}</span></h1>
-  {hasMobile && (
-    <div class="sh-seg sh-seg--sm sh-platform" role="group" aria-label={t(lang, 'platform')} data-platform-switch>
-      <button class="sh-seg__opt" type="button" data-value="all" aria-pressed="true">{t(lang, 'platformAll')}</button>
-      <button class="sh-seg__opt" type="button" data-value="web" aria-pressed="false">{t(lang, 'platformWeb')}</button>
-      <button class="sh-seg__opt" type="button" data-value="mobile" aria-pressed="false">{t(lang, 'platformMobile')}</button>
+  {intro && <p>{intro}</p>}
+</header>
+<div class="sh-toolbar sh-library-tools">
+  <div class="sh-library-tools__top">
+    <button class="sh-btn sh-btn--ghost sh-btn--icon sh-sidebar-toggle" type="button" data-action="sidebar-toggle" aria-controls="sidebar" aria-label={t(lang, 'showSidebar')}><Icon name="PanelLeft" /></button>
+    <div class="sh-filters" data-filters={filterable ? '' : undefined}>
+      <label class="sh-search sh-search--filter">
+        <Icon name="Search" />
+        <input class="sh-search__input" id="search" type="search"
+          placeholder={t(lang, 'search')}
+          aria-label={t(lang, 'searchHereLabel', { title })} autocomplete="off" spellcheck="false">
+        <kbd class="sh-kbd sh-library-tools__key" aria-hidden="true">/</kbd>
+      </label>
+    </div>
+    {hasMobile && (
+      <div class="sh-seg sh-seg--sm sh-platform" role="group" aria-label={t(lang, 'platform')} data-platform-switch>
+        <button class="sh-seg__opt" type="button" data-value="all" aria-pressed="true">{t(lang, 'platformAll')}</button>
+        <button class="sh-seg__opt" type="button" data-value="web" aria-pressed="false">{t(lang, 'platformWeb')}</button>
+        <button class="sh-seg__opt" type="button" data-value="mobile" aria-pressed="false">{t(lang, 'platformMobile')}</button>
+      </div>
+    )}
+    <div class="sh-toolbar__spacer"></div>
+    <div class="sh-zoom" title={t(lang, 'gridSize')}>
+      <Icon name="LayoutGrid" class="sh-i--xs" />
+      <input class="sh-slider" type="range" min="0" max="2" step="1" value="1" aria-label={t(lang, 'gridSize')} data-zoom>
+      <Icon name="LayoutGrid" class="sh-i--md" />
+    </div>
+  </div>
+  {filterable && (
+    <div class="sh-filters__row" role="group" aria-label={t(lang, 'filters')}>
+      {quickTypes.length > 0 && (
+        <>
+          <div class="sh-chips sh-library-tools__types" role="group" aria-label={t(lang, 'facetType')} data-filter="type">
+            <button class="sh-chip" type="button" aria-pressed="true" data-value="">{t(lang, 'platformAll')}</button>
+            {quickTypes.map((ty) => <button class="sh-chip" type="button" aria-pressed="false" data-value={ty.id}>{typeLabel(ty, lang)}</button>)}
+          </div>
+          <span class="sh-vsep" aria-hidden="true"></span>
+        </>
+      )}
+      {FACETS.filter((f) => f.id !== 'type' || mode !== 'type').map((f) => (
+        <button class="sh-facet" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="facet-pop" data-facet={f.id}>
+          {t(lang, f.key)}<span class="sh-facet__n" data-facet-n hidden></span><Icon name="ChevronDown" class="sh-i--xs sh-facet__chev" />
+        </button>
+      ))}
+      {quickTypes.length === 0 && techs.length > 1 && <span class="sh-vsep" aria-hidden="true"></span>}
+      {quickTypes.length === 0 && techs.length > 1 && (
+        <div class="sh-chips sh-chips--scroll" role="group" aria-label={t(lang, 'filterByTech')} data-filter="tech">
+          {techs.map(([tech, n]) => (
+            <button class="sh-chip" type="button" aria-pressed="false" data-value={tech}>{tech} <span class="sh-chip__count">{n}</span></button>
+          ))}
+        </div>
+      )}
+      <button class="sh-btn sh-btn--plain sh-btn--sm sh-filters__clear" type="button" data-action="clear-filters" hidden>{t(lang, 'clear')}</button>
     </div>
   )}
-  <div class="sh-toolbar__spacer"></div>
-  <div class="sh-zoom" title={t(lang, 'gridSize')}>
-    <Icon name="LayoutGrid" class="sh-i--xs" />
-    <input class="sh-slider" type="range" min="0" max="2" step="1" value="1" aria-label={t(lang, 'gridSize')} data-zoom>
-    <Icon name="LayoutGrid" class="sh-i--md" />
-  </div>
-  <span class="sh-vsep"></span>
   <div class="sh-sortwrap">
     <button class="sh-btn sh-btn--ghost sh-btn--sm sh-sort" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sort-menu" data-sort-trigger>
-      <Icon name="ArrowUpDown" /><span data-sort-label>{firstView === 'shelves' ? t(lang, 'viewShelves') : firstGroup === 'section' ? t(lang, 'groupSection') : t(lang, 'newest')}</span><Icon name="ChevronDown" class="sh-i--xs sh-facet__chev" />
+      <Icon name="ArrowUpDown" /><span data-sort-label>{t(lang, SORTS.find((s) => s.id === firstSort)!.key)}</span><Icon name="ChevronDown" class="sh-i--xs sh-facet__chev" />
     </button>
-    {/* One menu, two settings: how the cards are grouped, and their order inside each group. */}
+    {/* Sort the visible items, then set their layout and grouping. */}
     <div class="sh-menu sh-sortmenu" id="sort-menu" role="menu" aria-label={t(lang, 'view')} hidden data-sort-menu>
+      <div role="group" aria-labelledby="view-order">
+        <div class="sh-menu__label" id="view-order">{t(lang, 'orderBy')}</div>
+        {sortsFor(mode).map((s) => (
+          <button class="sh-menu__item" type="button" role="menuitemradio" aria-checked={s.id === firstSort ? 'true' : 'false'} tabindex="-1" data-value={s.id}>
+            <span class="sh-menu__check"><Icon name="Check" /></span>{t(lang, s.key)}
+          </button>
+        ))}
+      </div>
+      <div class="sh-menu__sep"></div>
       <div role="group" aria-labelledby="view-as">
         <div class="sh-menu__label" id="view-as">{t(lang, 'showAs')}</div>
         {VIEWS.map((v) => (
@@ -113,47 +159,9 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
           </button>
         ))}
       </div>
-      <div class="sh-menu__sep"></div>
-      <div role="group" aria-labelledby="view-order">
-        <div class="sh-menu__label" id="view-order">{t(lang, 'orderBy')}</div>
-        {sortsFor(mode).map((s) => (
-          <button class="sh-menu__item" type="button" role="menuitemradio" aria-checked={s.id === firstSort ? 'true' : 'false'} tabindex="-1" data-value={s.id}>
-            <span class="sh-menu__check"><Icon name="Check" /></span>{t(lang, s.key)}
-          </button>
-        ))}
-      </div>
     </div>
   </div>
-  {/* The second row says what to show: words to look for in this list, then Type, Stack and Tags. The words search
-      only this page's items (the sidebar's Search ⌘K goes anywhere on the shelf); library.ts keeps the count in the
-      placeholder true, Favorites included. */}
-  <div class="sh-filters" role="group" aria-label={t(lang, 'filters')} data-filters={filterable ? '' : undefined}>
-    <label class="sh-search sh-search--filter">
-      <Icon name="Search" />
-      <input class="sh-search__input" id="search" type="search"
-        placeholder={mode === 'favorites' ? t(lang, 'search') : t(lang, 'searchHere', { n: items.length, items: itemsWord(lang, items.length) })}
-        aria-label={t(lang, 'searchHereLabel', { title })} autocomplete="off" spellcheck="false">
-    </label>
-    {filterable && (
-      <div class="sh-filters__row">
-        {FACETS.filter((f) => f.id !== 'type' || mode !== 'type').map((f) => (
-          <button class="sh-facet" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="facet-pop" data-facet={f.id}>
-            {t(lang, f.key)}<span class="sh-facet__n" data-facet-n hidden></span><Icon name="ChevronDown" class="sh-i--xs sh-facet__chev" />
-          </button>
-        ))}
-        {techs.length > 1 && <span class="sh-vsep" aria-hidden="true"></span>}
-        {techs.length > 1 && (
-          <div class="sh-chips sh-chips--scroll" role="group" aria-label={t(lang, 'filterByTech')} data-filter="tech">
-            {techs.map(([tech, n]) => (
-              <button class="sh-chip" type="button" aria-pressed="false" data-value={tech}>{tech} <span class="sh-chip__count">{n}</span></button>
-            ))}
-          </div>
-        )}
-        <button class="sh-btn sh-btn--plain sh-btn--sm sh-filters__clear" type="button" data-action="clear-filters" hidden>{t(lang, 'clear')}</button>
-      </div>
-    )}
-  </div>
-</header>
+</div>
 {filterable && (
   <div class="sh-pop" id="facet-pop" role="dialog" aria-labelledby="facet-pop-title" hidden data-facet-pop>
     <div class="sh-pop__head">
@@ -171,23 +179,23 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
 )}
 <div class="sh-visually-hidden" role="status" aria-live="polite" data-results-status></div>
 
-{hero && (
-  <section class="sh-hero" data-hero aria-labelledby="hero-title">
-    <a class="sh-hero__art" href={itemUrl(hero, lang)} tabindex="-1" aria-hidden="true">
-      <img src={posterUrl(hero)} alt="" decoding="async" fetchpriority="high">
-    </a>
-    <div class="sh-hero__text">
-      <p class="sh-hero__eyebrow">{lang === 'ru' ? 'На витрине' : 'Featured'} · {subtitle(hero, lang)}</p>
-      <h2 class="sh-hero__title" id="hero-title"><a href={itemUrl(hero, lang)}>{hero.data.title}</a></h2>
-      <p class="sh-hero__summary" lang={contentLang}>{hero.data.summary}</p>
-      <div class="sh-hero__actions">
-        <a class="sh-btn sh-btn--primary" href={itemUrl(hero, lang)}>{t(lang, 'open')}<Icon name="ChevronRight" /></a>
-        <button class="sh-btn sh-hero__ql" type="button" data-quicklook={hero.id}><Icon name="Play" />{t(lang, 'quickLook')}</button>
-      </div>
+<div class="sh-grid" id="grid" data-mode={mode}>
+  {items.map((item, i) => <ItemCard item={item} lang={lang} eager={mode !== 'favorites' && i < 3} />)}
+  {sections.map((s) => (
+    <div class="sh-grid__head" data-group-head={`section:${s.group.id}`} hidden>
+      <h2 class="sh-grid__title">{groupLabel(s.group, lang)} <span class="sh-grid__count" data-group-count>{s.count}</span></h2>
+      <nav class="sh-grid__kinds" aria-label={t(lang, 'groupKinds', { group: groupLabel(s.group, lang) })}>
+        {s.kinds.map((ty) => <a class="sh-grid__kind" href={lurl(lang, `type/${ty.id}/`)} data-kind={ty.id}>{typeLabel(ty, lang)}</a>)}
+      </nav>
     </div>
-  </section>
-)}
-
+  ))}
+  {jobHeads.map(({ j, n }) => (
+    <div class="sh-grid__head" data-group-head={`job:${j.id}`} hidden>
+      <h2 class="sh-grid__title">{nameOf(j, lang)} <span class="sh-grid__count" data-group-count>{n}</span></h2>
+      <p class="sh-grid__about">{aboutOf(j, lang)}</p>
+    </div>
+  ))}
+</div>
 {rail.length > 0 && (
   <section class="sh-rail" data-rail aria-labelledby="rail-title">
     <div class="sh-rail__head">
@@ -202,40 +210,22 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
     </ul>
   </section>
 )}
-
-{((mode === 'type' && type) || (mode === 'collection' && collection)) && (
-  <section class="sh-typehead" aria-label={title}>
-    <div class="sh-typehead__stack" aria-hidden="true" style={`--n:${Math.max(1, covers.length)}`}>
-      {covers.length
-        ? covers.map((src, i) => <img src={src} alt="" style={`--i:${i}`} loading="lazy" decoding="async">)
-        : <span class="sh-typehead__glyph"><Icon name={(type ?? collection)!.icon} stroke={1.5} /></span>}
-    </div>
-    <div>
-      <p class="sh-typehead__about">{type ? typeAbout(type, lang) : aboutOf(collection!, lang)}</p>
-      <p class="sh-typehead__count">{items.length} {itemsWord(lang, items.length)}</p>
+{hero && (
+  <section class="sh-hero" data-hero aria-labelledby="hero-title">
+    <a class="sh-hero__art" href={itemUrl(hero, lang)} tabindex="-1" aria-hidden="true">
+      <img src={posterUrl(hero)} alt="" loading="lazy" decoding="async">
+    </a>
+    <div class="sh-hero__text">
+      <p class="sh-hero__eyebrow">{lang === 'ru' ? 'На витрине' : 'Featured'} · {subtitle(hero, lang)}</p>
+      <h2 class="sh-hero__title" id="hero-title"><a href={itemUrl(hero, lang)}>{hero.data.title}</a></h2>
+      <p class="sh-hero__summary" lang={contentLang}>{hero.data.summary}</p>
+      <div class="sh-hero__actions">
+        <a class="sh-btn sh-btn--primary" href={itemUrl(hero, lang)}>{t(lang, 'open')}<Icon name="ChevronRight" /></a>
+        <button class="sh-btn sh-hero__ql" type="button" data-quicklook={hero.id}><Icon name="Play" />{t(lang, 'quickLook')}</button>
+      </div>
     </div>
   </section>
 )}
-
-<div class="sh-grid" id="grid" data-mode={mode}>
-  {sectioned ? sections.map((s) => (
-    <>
-      <div class="sh-grid__head" data-group-head={`section:${s.group.id}`} hidden={firstGroup !== 'section'}>
-        <h2 class="sh-grid__title">{groupLabel(s.group, lang)} <span class="sh-grid__count" data-group-count>{s.items.length}</span></h2>
-        <nav class="sh-grid__kinds" aria-label={t(lang, 'groupKinds', { group: groupLabel(s.group, lang) })}>
-          {s.kinds.map((ty) => <a class="sh-grid__kind" href={lurl(lang, `type/${ty.id}/`)} data-kind={ty.id}>{typeLabel(ty, lang)}</a>)}
-        </nav>
-      </div>
-      {s.items.map((item) => <ItemCard item={item} lang={lang} />)}
-    </>
-  )) : items.map((item) => <ItemCard item={item} lang={lang} />)}
-  {jobHeads.map(({ j, n }) => (
-    <div class="sh-grid__head" data-group-head={`job:${j.id}`} hidden>
-      <h2 class="sh-grid__title">{nameOf(j, lang)} <span class="sh-grid__count" data-group-count>{n}</span></h2>
-      <p class="sh-grid__about">{aboutOf(j, lang)}</p>
-    </div>
-  ))}
-</div>
 {/* icons for the arrows of shelves, which library.ts builds */}
 <template data-arrow="-1"><Icon name="ChevronLeft" /></template>
 <template data-arrow="1"><Icon name="ChevronRight" /></template>

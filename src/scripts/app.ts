@@ -108,14 +108,15 @@ async function copyFrom(btn: HTMLElement | null, text: string, message: string) 
 }
 
 /* ---------- theme ---------- */
-const THEMES = [null, 'light', 'dark'] as const;
+const THEMES = ['system', 'light', 'dark'] as const;
+const themeOf = (value: string | null) => value === 'system' || value === 'light' ? value : 'dark';
 let themeSeg: ReturnType<typeof wireSeg> = null;
-function applyTheme(t: string | null) {
+function applyTheme(t: string) {
   if (t === 'light' || t === 'dark') html.dataset.theme = t;
   else delete html.dataset.theme;
   themeSeg?.select(t === 'light' ? 1 : t === 'dark' ? 2 : 0, false);
 }
-function setTheme(t: string | null, announce = true) {
+function setTheme(t: string, announce = true) {
   store.set('shelf:theme', t);
   applyTheme(t);
   if (announce) {
@@ -124,15 +125,16 @@ function setTheme(t: string | null, announce = true) {
   }
 }
 function cycleTheme() {
-  const cur = store.get('shelf:theme');
-  setTheme(THEMES[(THEMES.indexOf(cur as (typeof THEMES)[number]) + 1) % THEMES.length]);
+  const cur = themeOf(store.get('shelf:theme'));
+  setTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
 }
-applyTheme(store.get('shelf:theme'));
+applyTheme(themeOf(store.get('shelf:theme')));
 
 /* ---------- sidebar: rail on desktop (⌘B), sheet on phones ---------- */
 const sidebar = $('#sidebar');
 const SB_MIN = 216;
 const SB_MAX = 320;
+const SB_DEFAULT = 232;
 const isRail = () => html.classList.contains('sidebar-rail') && !narrow.matches;
 const fmtKbd = (spec: string) => spec.replace('mod+', isMac ? '⌘' : 'Ctrl ');
 
@@ -241,7 +243,7 @@ function initEdge() {
       html.classList.remove('sb-resizing');
       if (!moved) { toggleSidebar(); return; }
       const w = parseInt(getComputedStyle(html).getPropertyValue('--sidebar-width'), 10);
-      store.set('shelf:sidebar-width', Number.isFinite(w) && w !== 248 ? String(w) : null);
+      store.set('shelf:sidebar-width', Number.isFinite(w) && w !== SB_DEFAULT ? String(w) : null);
     };
     edge.addEventListener('pointermove', move);
     edge.addEventListener('pointerup', up);
@@ -252,12 +254,12 @@ function initEdge() {
     store.set('shelf:sidebar-width', null);
     syncEdge();
   });
-  const widthNow = () => parseInt(getComputedStyle(html).getPropertyValue('--sidebar-width'), 10) || 248;
+  const widthNow = () => parseInt(getComputedStyle(html).getPropertyValue('--sidebar-width'), 10) || SB_DEFAULT;
   const syncEdge = () => edge.setAttribute('aria-valuenow', String(isRail() ? 64 : widthNow()));
   const setWidth = (w: number) => {
     const px = Math.max(SB_MIN, Math.min(SB_MAX, Math.round(w)));
     html.style.setProperty('--sidebar-width', `${px}px`);
-    store.set('shelf:sidebar-width', px !== 248 ? String(px) : null);
+    store.set('shelf:sidebar-width', px !== SB_DEFAULT ? String(px) : null);
   };
   edge.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 32 : 16;
@@ -422,16 +424,25 @@ function searcher() {
 }
 const find = (q: string) => (q.trim() ? searcher().search(expandQuery(q) as Parameters<MiniSearch<Entry>['search']>[0]).map((r) => String(r.id)) : []);
 
-/* ---------- hover loops on posters ---------- */
-function wireLoop(thumb: HTMLElement) {
+/* ---------- recorded motion previews ---------- */
+function wireLoop(thumb: HTMLElement, autoplay = false) {
   const src = thumb.dataset.loop;
   if (!src) return;
   let timer = 0;
   let video: HTMLVideoElement | null = null;
+  let inView = false;
+  let onScreen = !autoplay;
+  let hovered = false;
+  let focused = false;
   const saveData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
-  const start = () => {
-    if (reduceMotion.matches || saveData()) return;
+  const sync = () => {
     clearTimeout(timer);
+    if (!onScreen || (!inView && !hovered && !focused) || document.hidden || reduceMotion.matches || saveData()) {
+      video?.pause();
+      video?.classList.remove('is-playing');
+      return;
+    }
+    if (video && !video.paused) return;
     timer = window.setTimeout(() => {
       if (!video) {
         video = document.createElement('video');
@@ -446,23 +457,26 @@ function wireLoop(thumb: HTMLElement) {
         thumb.insertBefore(video, thumb.firstElementChild?.nextSibling ?? null);
       }
       video.play().catch(() => {});
-    }, 300);
+    }, inView ? 180 : 300);
   };
-  const stop = () => {
-    clearTimeout(timer);
-    if (video) {
-      video.pause();
-      video.classList.remove('is-playing');
-    }
-  };
-  thumb.addEventListener('pointerenter', start);
-  thumb.addEventListener('pointerleave', stop);
-  thumb.addEventListener('focus', start);
-  thumb.addEventListener('blur', stop);
+  if (autoplay) {
+    const visibility = new IntersectionObserver(([entry]) => {
+      inView = entry.intersectionRatio >= 0.65;
+      onScreen = entry.isIntersecting;
+      sync();
+    }, { threshold: 0.65 });
+    visibility.observe(thumb);
+  }
+  thumb.addEventListener('pointerenter', () => { hovered = true; sync(); });
+  thumb.addEventListener('pointerleave', () => { hovered = false; sync(); });
+  thumb.addEventListener('focus', () => { focused = true; sync(); });
+  thumb.addEventListener('blur', () => { focused = false; sync(); });
+  document.addEventListener('visibilitychange', sync);
+  reduceMotion.addEventListener('change', sync);
 }
 
 /* ---------- the grid ---------- */
-const ZOOM = [180, 232, 320];
+const ZOOM = [180, 288, 320];
 let gridApi: { apply: () => void; visible: () => HTMLElement[] } | null = null;
 let libApi: LibApi | null = null;
 
@@ -475,16 +489,16 @@ function initGrid(grid: HTMLElement) {
     const saved = ZOOM.indexOf(Number(store.get('shelf:zoom')));
     zoom.value = String(saved >= 0 ? saved : 1);
     const setZoom = () => {
-      const px = ZOOM[Number(zoom.value)] ?? 232;
+      const px = ZOOM[Number(zoom.value)] ?? ZOOM[1];
       html.style.setProperty('--card-min-width', `${px}px`);
       zoom.style.setProperty('--p', `${(Number(zoom.value) / 2) * 100}%`);
-      store.set('shelf:zoom', px === 232 ? null : String(px));
+      store.set('shelf:zoom', px === ZOOM[1] ? null : String(px));
     };
     zoom.addEventListener('input', setZoom);
     setZoom();
   }
 
-  cards.forEach((c) => { const t = $('.sh-card__thumb', c); if (t) wireLoop(t); });
+  $$('[data-loop]', grid).forEach((thumb) => wireLoop(thumb, true));
 
   // filter, sort, the URL and the empty state live in library.ts
   libApi = initLibrary(grid, { lang: L, tr, index: BY_SLUG, find, store, favs, narrow });
@@ -536,17 +550,15 @@ const ql = $('#quicklook');
 let qlSlug = '';
 let qlReturn: HTMLElement | null = null;
 function lockScroll(on: boolean) { document.documentElement.style.overflow = on ? 'hidden' : ''; }
-function openQuickLook(slug: string, fromKeyboard = false) {
+function openQuickLook(slug: string) {
   if (!ql) return;
-  if (!BY_SLUG.has(slug)) { if (!INDEX.length) void indexReady.then(() => { if (BY_SLUG.has(slug)) openQuickLook(slug, fromKeyboard); }); return; }
+  if (!BY_SLUG.has(slug)) { if (!INDEX.length) void indexReady.then(() => { if (BY_SLUG.has(slug)) openQuickLook(slug); }); return; }
   qlReturn = document.activeElement as HTMLElement | null;
   showQuickLook(slug);
   ql.hidden = false;
-  ql.classList.remove('is-in');
-  if (!fromKeyboard) { void ql.offsetWidth; ql.classList.add('is-in'); }
   lockScroll(true);
   history.replaceState(history.state, '', `${location.pathname}${location.search}#${encodeURIComponent(slug)}`);
-  $<HTMLElement>('#ql-open')?.focus();
+  $<HTMLElement>('#ql-open')?.focus({ preventScroll: true });
 }
 function showQuickLook(slug: string) {
   const e = BY_SLUG.get(slug);
@@ -714,7 +726,7 @@ let itemApi: { copyCode: () => void; copyPrompt: () => void; slug: string } | nu
 function initItem(article: HTMLElement) {
   const slug = article.dataset.item!;
   // the cards of Works well with and Similar play their loops on hover, as in the lists
-  $$('.sh-more .sh-card__thumb', article).forEach(wireLoop);
+  $$('.sh-more .sh-card__thumb[data-loop]', article).forEach((thumb) => wireLoop(thumb));
 
   const stage = $('#stage');
   const frame = $<HTMLIFrameElement>('#demo-frame');
@@ -940,8 +952,8 @@ if (sidebar) {
 }
 $$('[data-mod-kbd]').forEach((k) => (k.textContent = isMac ? `⌘${k.dataset.modKbd}` : `Ctrl ${k.dataset.modKbd}`));
 wireSeg($('[data-lang-switch]'), (v) => switchLang(v === 'ru' ? 'ru' : 'en'));
-themeSeg = wireSeg($('[data-theme-switch]'), (v) => setTheme(v === 'system' ? null : v));
-applyTheme(store.get('shelf:theme'));
+themeSeg = wireSeg($('[data-theme-switch]'), (v) => setTheme(v));
+applyTheme(themeOf(store.get('shelf:theme')));
 styleSeg = wireSeg($('[data-sidebar-style]'), (v) => setSidebarStyle(v));
 styleSeg?.select(html.classList.contains('sb-attached') ? 1 : 0, false);
 setRail(html.classList.contains('sidebar-rail'));
@@ -964,6 +976,7 @@ renderFavs();
 requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('sb-noanim')));
 
 document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented) return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); return; }
   if (menu && !menu.hidden) {
@@ -1000,7 +1013,14 @@ document.addEventListener('keydown', (e) => {
   // the search overlay handles its own keys (finder.ts); nothing on the page reacts under it
   if (finder?.isOpen()) return;
   if (ql && !ql.hidden) {
-    if (e.key === 'Escape' || (e.key === ' ' && !isTyping(e.target))) { e.preventDefault(); closeQuickLook(); }
+    const target = e.target as HTMLElement;
+    if (e.key === 'Tab') {
+      const controls = $$<HTMLElement>('a[href], button:not([disabled]), iframe', ql).filter((el) => el.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (e.shiftKey && target === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && target === last) { e.preventDefault(); first?.focus(); }
+    } else if (e.key === 'Escape' || (e.key === ' ' && !target.closest('button') && !isTyping(target))) { e.preventDefault(); closeQuickLook(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); stepQuickLook(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); stepQuickLook(-1); }
     else if (!mod && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFav(qlSlug); }
@@ -1028,7 +1048,7 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); selectCard(i < 0 ? 0 : i - 1); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); selectCard(i < 0 ? 0 : rowStep(list, i, 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); selectCard(i < 0 ? 0 : rowStep(list, i, -1)); }
-    else if (e.key === ' ' && cur) { e.preventDefault(); openQuickLook(cur.dataset.slug!, true); }
+    else if (e.key === ' ' && cur && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); openQuickLook(cur.dataset.slug!); }
     else if (e.key.toLowerCase() === 'f' && cur) { e.preventDefault(); toggleFav(cur.dataset.slug!); }
     else if (e.key === '[' || e.key === ']') {
       const z = $<HTMLInputElement>('[data-zoom]');

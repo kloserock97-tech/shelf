@@ -51,8 +51,8 @@ const license = d.license === 'PolyForm-Noncommercial-1.0.0' ? 'PolyForm Noncomm
 const contentLang = lang === 'ru' ? undefined : 'ru';
 ---
 <App title={d.title} nav={`type:${d.type}`} lang={lang} item={item.id} collections={d.collections} sharedIndex>
-  <header class="sh-toolbar">
-    <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm sh-sidebar-toggle" type="button" data-action="sidebar-toggle" aria-label={t(lang, 'showSidebar')}><Icon name="PanelLeft" /></button>
+  <header class="sh-toolbar sh-item-tools">
+    <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm sh-sidebar-toggle" type="button" data-action="sidebar-toggle" aria-controls="sidebar" aria-label={t(lang, 'showSidebar')}><Icon name="PanelLeft" /></button>
     {/* Where the item lives: All items › its kind › the item. Opened from Favorites, the trail starts there instead
         (the inline script in Sidebar.astro sets html[data-from]); app.ts points the crumb you came from back at your
         filters and scroll. */}
@@ -77,68 +77,77 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
       <a class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" data-nbr="1" aria-label={t(lang, 'nextItem')} aria-keyshortcuts="J"><Icon name="ChevronRight" /></a>
     </div>
     <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm sh-fav" type="button" data-fav={item.id} aria-pressed="false" aria-label={t(lang, 'favAdd', { title: d.title })}><Icon name="Star" /></button>
-    <button class="sh-btn sh-btn--sm sh-hide-narrow" type="button" data-copy-link data-toast={t(lang, 'linkCopied')}><Icon name="Link" /><span class="sh-btn__label">{t(lang, 'copyLink')}</span></button>
-    {demo && <a class="sh-btn sh-btn--sm sh-btn--primary sh-demo-btn" href={demo} target="_blank" rel="noopener" aria-label={t(lang, 'openDemo')}><Icon name="ExternalLink" /><span class="sh-demo-btn__label">{t(lang, 'openDemo')}</span></a>}
+    <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-copy-link data-toast={t(lang, 'linkCopied')} aria-label={t(lang, 'copyLink')} title={t(lang, 'copyLink')}><Icon name="Link" /></button>
   </header>
 
   <article class="sh-item" data-item={item.id}>
-    <div class="sh-item__head">
-      <div class="sh-item__row">
+    <div class:list={['sh-item__intro', (demo || poster) && 'sh-item__intro--preview']}>
+      <div class="sh-item__head">
+        <a class="sh-item__kind" href={lurl(lang, `type/${d.type}/`)}><Icon name={type.icon} />{typeOne(type, lang)}</a>
         <h1 class="sh-item__title">{d.title}</h1>
-        <span class:list={['sh-badge', `sh-badge--${d.status}`]}>{d.status === 'stable' ? t(lang, 'stable') : t(lang, 'draft')}</span>
-        {isPrivate(item) && <span class="sh-badge"><Icon name="Lock" />{t(lang, 'private')}</span>}
-        {d.tech.map((tech) => <span class="sh-badge sh-badge--tech">{tech}</span>)}
+        <p class="sh-item__summary" lang={contentLang}>{d.summary}</p>
+        <div class="sh-item__row">
+          <span class:list={['sh-badge', `sh-badge--${d.status}`]}>{d.status === 'stable' ? t(lang, 'stable') : t(lang, 'draft')}</span>
+          {isPrivate(item) && <span class="sh-badge"><Icon name="Lock" />{t(lang, 'private')}</span>}
+          {d.tech.map((tech) => <span class="sh-badge sh-badge--tech">{tech}</span>)}
+        </div>
+        {(demo || panes.length > 0) && (
+          <div class="sh-item__actions">
+            {demo && <a class="sh-btn sh-btn--primary" href={demo} target="_blank" rel="noopener"><Icon name="ExternalLink" />{t(lang, 'openDemo')}</a>}
+            {panes.length > 0 && <button class="sh-btn" type="button" data-copy-prompt data-toast={t(lang, 'promptCopied')}><Icon name="MessageSquareCode" />{t(lang, 'copyPrompt')}</button>}
+          </div>
+        )}
       </div>
-      <p class="sh-item__summary" lang={contentLang}>{d.summary}</p>
-    </div>
 
-    {(demo || poster) && (
-      <div
-        class="sh-stage sh-stage--item"
-        id="stage"
-        data-bg={d.demo.background === 'auto' ? undefined : d.demo.background}
-        data-grid={d.demo.grid ? 'on' : undefined}
-        data-device={device}
-      >
-        <div class="sh-stage__viewport">
-          {poster && (external || !demo) && <img class="sh-stage__poster" src={poster} alt="" decoding="async">}
+      {(demo || poster) && (
+        <div
+          class="sh-stage sh-stage--item"
+          id="stage"
+          data-bg={d.demo.background === 'auto' ? undefined : d.demo.background}
+          data-grid={d.demo.grid ? 'on' : undefined}
+          data-device={device}
+          data-mobile-only={device === 'phone' ? '' : undefined}
+        >
+          <div class="sh-stage__viewport">
+            {poster && (external || !demo) && <img class="sh-stage__poster" src={poster} alt="" decoding="async">}
+            {demo && (
+              <iframe
+                class="sh-stage__frame"
+                id="demo-frame"
+                src={demo}
+                title={t(lang, 'liveDemo', { title: d.title })}
+                allow="fullscreen; clipboard-write; xr-spatial-tracking; autoplay"
+              ></iframe>
+            )}
+          </div>
           {demo && (
-            <iframe
-              class="sh-stage__frame"
-              id="demo-frame"
-              src={demo}
-              title={t(lang, 'liveDemo', { title: d.title })}
-              allow="fullscreen; clipboard-write; xr-spatial-tracking; autoplay"
-            ></iframe>
+            <div class="sh-stage__status" id="stage-status">
+              <span class="sh-spinner sh-spinner--lg" role="progressbar" aria-label={t(lang, 'loadingDemo')}><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              {t(lang, 'loadingDemo')}
+            </div>
+          )}
+          {demo && (
+            <div class="sh-stage__bar" role="toolbar" aria-label={t(lang, 'preview')}>
+              <div class="sh-seg sh-seg--sm sh-seg--icons sh-seg--pill sh-seg--bare" role="group" aria-label={t(lang, 'stageWidth')} data-device-switch>
+                <button class="sh-seg__opt" type="button" data-value="desktop" aria-pressed={device === 'desktop' ? 'true' : 'false'} aria-label={t(lang, 'desktop')}><Icon name="Monitor" /></button>
+                <button class="sh-seg__opt" type="button" data-value="tablet" aria-pressed="false" aria-label={t(lang, 'tablet')}><Icon name="Tablet" /></button>
+                <button class="sh-seg__opt" type="button" data-value="phone" aria-pressed={device === 'phone' ? 'true' : 'false'} aria-label={t(lang, 'phone')}><Icon name="Smartphone" /></button>
+              </div>
+              {!external && (
+                <>
+                  <span class="sh-vsep"></span>
+                  <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-bg" aria-label={t(lang, 'background', { v: t(lang, 'bgAuto') })}><Icon name="Contrast" /></button>
+                  <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-grid" aria-label={t(lang, 'dotGrid')} aria-pressed={d.demo.grid ? 'true' : 'false'}><Icon name="Grid3x3" /></button>
+                </>
+              )}
+              <span class="sh-vsep"></span>
+              <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-reload" aria-label={t(lang, 'replay')}><Icon name="RotateCcw" /></button>
+              <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-fullscreen" aria-label={t(lang, 'fullscreen')}><Icon name="Maximize2" /></button>
+            </div>
           )}
         </div>
-        {demo && (
-          <div class="sh-stage__status" id="stage-status">
-            <span class="sh-spinner sh-spinner--lg" role="progressbar" aria-label={t(lang, 'loadingDemo')}><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            {t(lang, 'loadingDemo')}
-          </div>
-        )}
-        {demo && (
-          <div class="sh-stage__bar" role="toolbar" aria-label={t(lang, 'preview')}>
-            <div class="sh-seg sh-seg--sm sh-seg--icons sh-seg--pill sh-seg--bare" role="group" aria-label={t(lang, 'stageWidth')} data-device-switch>
-              <button class="sh-seg__opt" type="button" data-value="desktop" aria-pressed={device === 'desktop' ? 'true' : 'false'} aria-label={t(lang, 'desktop')}><Icon name="Monitor" /></button>
-              <button class="sh-seg__opt" type="button" data-value="tablet" aria-pressed="false" aria-label={t(lang, 'tablet')}><Icon name="Tablet" /></button>
-              <button class="sh-seg__opt" type="button" data-value="phone" aria-pressed={device === 'phone' ? 'true' : 'false'} aria-label={t(lang, 'phone')}><Icon name="Smartphone" /></button>
-            </div>
-            {!external && (
-              <>
-                <span class="sh-vsep"></span>
-                <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-bg" aria-label={t(lang, 'background', { v: t(lang, 'bgAuto') })}><Icon name="Contrast" /></button>
-                <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-grid" aria-label={t(lang, 'dotGrid')} aria-pressed={d.demo.grid ? 'true' : 'false'}><Icon name="Grid3x3" /></button>
-              </>
-            )}
-            <span class="sh-vsep"></span>
-            <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-reload" aria-label={t(lang, 'replay')}><Icon name="RotateCcw" /></button>
-            <button class="sh-btn sh-btn--ghost sh-btn--icon sh-btn--sm" type="button" data-action="stage-fullscreen" aria-label={t(lang, 'fullscreen')}><Icon name="Maximize2" /></button>
-          </div>
-        )}
-      </div>
-    )}
+      )}
+    </div>
 
     <div class:list={['sh-item__cols', panes.length === 0 && 'sh-item__cols--single']}>
       {panes.length > 0 && (
@@ -153,9 +162,6 @@ const contentLang = lang === 'ru' ? undefined : 'ru';
                   ))}
                 </div>
               )}
-            </div>
-            <div class="sh-row">
-              <button class="sh-btn sh-btn--sm sh-btn--plain" type="button" data-copy-prompt data-toast={t(lang, 'promptCopied')}><Icon name="MessageSquareCode" /><span class="sh-btn__label">{t(lang, 'copyPrompt')}</span></button>
             </div>
           </div>
           <Fragment set:html={`<style>${codeStyles()}</style>`} />

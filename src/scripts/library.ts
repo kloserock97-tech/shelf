@@ -55,20 +55,21 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
   type State = { q: string; type: Set<string>; job: Set<string>; stack: Set<string>; tag: Set<string>; sort: SortId; group: GroupId; view: ViewId; platform: Platform };
   const params = new URLSearchParams(location.search);
   const list = (k: string) => new Set((params.get(k) ?? '').split(',').map((s) => s.trim()).filter(Boolean));
-  const baseSort = defaultSort(mode);
+  const baseSort = defaultSort();
   const offered = sortsFor(mode);
   const sortFromParam = (v: string | null): SortId | null => offered.find((s) => s.param === v)?.id ?? null;
   const storedSort = d.store.get('shelf:sort');
   // the grouping is remembered per kind of list: tasks on All items shouldn't turn a kind's page into groups
-  const baseGroup = defaultGroup(mode);
+  const baseGroup = defaultGroup();
   const groupings = groupsFor(mode);
   const groupKey = `shelf:group:${mode}`;
   const groupFromParam = (v: string | null): GroupId | null => groupings.find((g) => g.param === v)?.id ?? null;
   const storedGroup = groupings.find((g) => g.id === d.store.get(groupKey))?.id;
-  const baseView = defaultView(mode);
+  const baseView = defaultView();
   const viewKey = `shelf:view:${mode}`;
   const viewFromParam = (v: string | null): ViewId | null => VIEWS.find((x) => x.param === v)?.id ?? null;
   const storedView = VIEWS.find((x) => x.id === d.store.get(viewKey))?.id;
+  const view = viewFromParam(params.get('view')) ?? storedView ?? baseView;
   const state: State = {
     q: params.get('q') ?? '',
     type: hasFacet('type') ? list('type') : new Set(),
@@ -76,10 +77,8 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     stack: facetsOn ? list('stack') : new Set(),
     tag: facetsOn ? list('tag') : new Set(),
     sort: sortFromParam(params.get('sort')) ?? (storedSort === 'name' ? 'az' : (offered.find((s) => s.id === storedSort)?.id ?? baseSort)),
-    // "No groups" saved before there were shelves meant a flat grid, not "no shelves": with no view saved alongside it,
-    // the page's own grouping stands. Picked now, "No groups" saves the grid view with it.
-    group: groupFromParam(params.get('group')) ?? (storedGroup === 'none' && !storedView && baseView === 'shelves' ? baseGroup : storedGroup) ?? baseGroup,
-    view: viewFromParam(params.get('view')) ?? storedView ?? baseView,
+    group: groupFromParam(params.get('group')) ?? storedGroup ?? (view === 'shelves' ? groupings[0].id : baseGroup),
+    view,
     // like Mobbin, the platform is a mode that follows you from list to list: the address first, then the last pick
     platform: (['all', 'web', 'mobile'] as const).find((x) => x === (params.get('platform') ?? d.store.get('shelf:platform'))) ?? 'all'
   };
@@ -174,9 +173,6 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     hero?.toggleAttribute('hidden', filtered || state.platform !== 'all');
     rail?.toggleAttribute('hidden', filtered || state.platform !== 'all');
     if (clearBtn) clearBtn.hidden = !filtered;
-    // the words search only this page's items: the placeholder says how many (Favorites changes as you star)
-    const own = entries.filter(inMode).length;
-    if (input) input.placeholder = tr('searchHere', { n: own, items: itemsWord(lang, own) });
     renderEmpty(found.length, filtered);
     if (mode === 'favorites') renderFavorites();
     syncControls();
@@ -270,7 +266,7 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     const cs = getComputedStyle(row);
     const inner = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const gap = parseFloat(cs.columnGap) || 24;
-    const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width')) || 232;
+    const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-min-width')) || 288;
     const n = Math.max(1, Math.floor((inner + gap) / (min + gap)));
     // on touch the next card peeks past the edge, so the row reads as one you can swipe
     grid.style.setProperty('--shelf-n', String(matchMedia('(hover: none)').matches ? n + 0.3 : n));
@@ -401,19 +397,17 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
       b.setAttribute('aria-label', n ? `${name}, ${n}` : name);
     }
     $$<HTMLButtonElement>('[data-filter="tech"] .sh-chip').forEach((c) => c.setAttribute('aria-pressed', String(state.stack.has(c.dataset.value ?? ''))));
-    // the button names what differs from a plain grid: shelves, the grouping, an order that isn't the page's own
+    $$<HTMLButtonElement>('[data-filter="type"] .sh-chip').forEach((c) => {
+      const kind = c.dataset.value;
+      c.setAttribute('aria-pressed', String(kind ? state.type.has(kind) : state.type.size === 0));
+    });
     const sortLabel = $('[data-sort-label]');
-    const orderName = tr(SORTS.find((s) => s.id === state.sort)!.key);
+    const orderName = relevance() ? tr('sortBest') : tr(SORTS.find((s) => s.id === state.sort)!.key);
     const groupName = tr(GROUPINGS.find((g) => g.id === state.group)!.key);
     const shelved = grid.dataset.layout === 'shelves';
-    const parts = [
-      shelved ? tr('viewShelves') : '',
-      state.group !== 'none' && (!shelved || state.group !== baseGroup) ? groupName : '',
-      state.sort !== baseSort || (state.group === 'none' && !shelved) ? orderName : ''
-    ].filter(Boolean);
-    const current = relevance() ? tr('sortBest') : parts.join(' · ') || orderName;
-    if (sortLabel) sortLabel.textContent = current;
-    $('[data-sort-trigger]')?.setAttribute('aria-label', tr('viewLabel', { view: current }));
+    const view = [tr(shelved ? 'viewShelves' : 'viewGrid'), grouped() ? groupName : '', orderName].filter(Boolean).join(' · ');
+    if (sortLabel) sortLabel.textContent = orderName;
+    $('[data-sort-trigger]')?.setAttribute('aria-label', tr('viewLabel', { view }));
     $$('[data-sort-menu] [data-value]').forEach((el) => el.setAttribute('aria-checked', String(el.dataset.value === state.sort)));
     $$('[data-sort-menu] [data-group]').forEach((el) => el.setAttribute('aria-checked', String(el.dataset.group === state.group)));
     $$('[data-sort-menu] [data-view]').forEach((el) => el.setAttribute('aria-checked', String(el.dataset.view === state.view)));
@@ -617,15 +611,24 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
   const sortBtn = $<HTMLButtonElement>('[data-sort-trigger]');
   const sortMenu = $('[data-sort-menu]');
   const sortItems = sortMenu ? $$<HTMLButtonElement>('[role="menuitemradio"]', sortMenu) : [];
+  function placeSort() {
+    if (!sortMenu || sortMenu.hidden || !sortBtn) return;
+    const r = sortBtn.getBoundingClientRect();
+    const below = innerHeight - r.bottom - 18;
+    const above = r.top - 18;
+    const flip = below < 280 && above > below;
+    sortMenu.style.maxHeight = `${Math.max(0, flip ? above : below)}px`;
+    sortMenu.style.top = `${flip ? r.top - 6 - sortMenu.offsetHeight : r.bottom + 6}px`;
+    sortMenu.style.right = `${Math.max(12, innerWidth - r.right)}px`;
+    sortMenu.style.transformOrigin = flip ? 'bottom right' : 'top right';
+  }
   function openSort() {
     if (!sortMenu || !sortBtn) return;
     closePop(false);
     sortMenu.hidden = false;
     sortBtn.setAttribute('aria-expanded', 'true');
-    const r = sortBtn.getBoundingClientRect();
-    sortMenu.style.top = `${r.bottom + 6}px`;
-    sortMenu.style.right = `${Math.max(12, innerWidth - r.right)}px`;
-    (sortItems.find((b) => b.getAttribute('aria-checked') === 'true') ?? sortItems[0])?.focus();
+    placeSort();
+    (sortItems.find((b) => b.dataset.value && b.getAttribute('aria-checked') === 'true') ?? sortItems[0])?.focus();
   }
   function closeSort(returnFocus = true) {
     if (!sortMenu || sortMenu.hidden) return;
@@ -634,6 +637,14 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
     if (returnFocus) sortBtn?.focus();
   }
   sortBtn?.addEventListener('click', () => (sortMenu?.hidden ? openSort() : closeSort()));
+  sortBtn?.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    openSort();
+    if (e.key === 'ArrowUp') sortItems.at(-1)?.focus();
+  });
+  addEventListener('resize', placeSort);
+  addEventListener('scroll', placeSort, { passive: true });
   sortItems.forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.view) {
       state.view = b.dataset.view as ViewId;
@@ -665,6 +676,14 @@ export function initLibrary(grid: HTMLElement, d: LibDeps): LibApi {
   });
 
   /* ---------- quick chips, the query, clearing ---------- */
+  $$<HTMLButtonElement>('[data-filter="type"] .sh-chip').forEach((chip) => chip.addEventListener('click', () => {
+    const kind = chip.dataset.value;
+    const wasOnlyKind = state.type.size === 1 && kind && state.type.has(kind);
+    state.type.clear();
+    if (kind && !wasOnlyKind) state.type.add(kind);
+    writeUrl();
+    apply();
+  }));
   $$<HTMLButtonElement>('[data-filter="tech"] .sh-chip').forEach((c) => c.addEventListener('click', () => {
     const v = c.dataset.value ?? '';
     if (state.stack.has(v)) state.stack.delete(v); else state.stack.add(v);

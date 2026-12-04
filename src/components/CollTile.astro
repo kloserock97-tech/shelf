@@ -18,7 +18,7 @@ const { c, n, art, lang } = Astro.props;
   <span class:list={['sh-coltile__art', `sh-coltile__art--${Math.max(1, art.length)}`]} aria-hidden="true">
     {art.length
       ? art.map((src) => <img src={src} alt="" loading="lazy" decoding="async">)
-      : <span class="sh-typehead__glyph"><Icon name={c.icon} stroke={1.5} /></span>}
+      : <span class="sh-coltile__glyph"><Icon name={c.icon} stroke={1.5} /></span>}
   </span>
   <span class="sh-coltile__text">
     <span class="sh-coltile__name">{nameOf(c, lang)}</span>

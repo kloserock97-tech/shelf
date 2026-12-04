@@ -102,7 +102,7 @@ const n = items.length;
   </div>
 
   <div class="sh-sb__edge" data-action="sidebar-edge" role="separator" aria-orientation="vertical" aria-controls="sidebar" tabindex="0"
-    aria-label={t(lang, 'sidebarEdge')} aria-valuemin="216" aria-valuemax="320" aria-valuenow="248"></div>
+    aria-label={t(lang, 'sidebarEdge')} aria-valuemin="216" aria-valuemax="320" aria-valuenow="232"></div>
 </aside>
 <script is:inline>
   // An item page keeps the place you came from: opened from All items, Favorites or a collection, that row stays selected
@@ -144,9 +144,9 @@ const n = items.length;
   <div class="sh-menu__label" id="pm-theme">{t(lang, 'appearance')}</div>
   <div class="sh-menu__seg">
     <div class="sh-seg sh-seg--sm" role="group" aria-labelledby="pm-theme" data-theme-switch>
-      <button class="sh-seg__opt" type="button" data-value="system" aria-pressed="true">{t(lang, 'themeSystem')}</button>
+      <button class="sh-seg__opt" type="button" data-value="system" aria-pressed="false">{t(lang, 'themeSystem')}</button>
       <button class="sh-seg__opt" type="button" data-value="light" aria-pressed="false">{t(lang, 'themeLight')}</button>
-      <button class="sh-seg__opt" type="button" data-value="dark" aria-pressed="false">{t(lang, 'themeDark')}</button>
+      <button class="sh-seg__opt" type="button" data-value="dark" aria-pressed="true">{t(lang, 'themeDark')}</button>
     </div>
   </div>
   <div class="sh-hide-narrow">
