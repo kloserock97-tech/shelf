@@ -17,7 +17,6 @@ variants:
   - { id: html, label: HTML, files: [anchor-tour.js, anchor-tour.css, index.html] }
 poster: poster.webp
 jobs: [onboarding, navigation]
-pairs: [just-in-time-hint]
 ---
 - `anchorTour(root, steps, { onEnd, returnFocus })` → `start(n)`, `next()`, `prev()`, `end()`. Шаг — `{ target, title, text, hint? }`, цель — селектор внутри `root` или элемент.
 - Одна подсветка на весь тур. Текущей цели скрипт ставит `anchor-name: --aht-target`, подсветка привязана к ней `top/left/right/bottom: anchor(…)` с отступом 6 px. Смена шага — перенос одного `anchor-name`, путь подсветки рисуют CSS-переходы инсетов, 560 мс на пружине.

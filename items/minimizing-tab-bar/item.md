@@ -18,7 +18,7 @@ variants:
   - { id: html, label: HTML }
 jobs: [navigation]
 collections: [feels-expensive, no-assets]
-pairs: [snap-sheet, multi-pull]
+pairs: [multi-pull]
 poster: poster.webp
 ---
 - Направление прокрутки считается с гистерезисом: бар сворачивается после 24 px непрерывной прокрутки вниз и возвращается после 56 px вверх, смена направления обнуляет счёт. Ближе 64 px к верху бар всегда развёрнут. Отскок iOS за края списка обрезается и сменой направления не считается.

@@ -10,7 +10,7 @@ const out = path.join(ROOT, '.smoke');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
-const PAGES = ['', 'type/webgl/', 'favorites/', 'coverage/', 'collection/calm/', 'items/spring-toggle/', 'items/goal-achievement/', 'nope/', 'ru/', 'ru/type/webgl/', 'ru/coverage/', 'ru/items/spring-toggle/', 'ru/nope/'];
+const PAGES = ['', 'type/webgl/', 'favorites/', 'coverage/', 'collection/ai-native/', 'items/spring-toggle/', 'items/goal-achievement/', 'nope/', 'ru/', 'ru/type/webgl/', 'ru/coverage/', 'ru/items/spring-toggle/', 'ru/nope/'];
 const problems = [];
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
@@ -63,9 +63,9 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('Control+k');
   check(await page.locator('#palette').isVisible(), '⌘K does not open the palette');
-  await page.keyboard.type('chart');
+  await page.keyboard.type('menu');
   await page.waitForTimeout(150);
-  check((await page.locator('#palette [role="option"]').count()) > 1, 'the search finds nothing for "chart"');
+  check((await page.locator('#palette [role="option"]').count()) > 1, 'the search finds nothing for "menu"');
   await page.screenshot({ path: path.join(out, 'flow-palette.png') });
   await page.keyboard.press('Escape');
   check(await page.locator('#palette').isHidden(), 'Esc does not close the palette');
@@ -127,7 +127,7 @@ const check = (ok, what) => { if (!ok) problems.push(`flow: ${what}`); return ok
   const page = await ctx.newPage();
   let releaseDemo;
   const heldDemo = new Promise((resolve) => { releaseDemo = resolve; });
-  const slug = 'empty-search-recovery';
+  const slug = 'morph-state-icons';
   const demoUrl = `**/demos/${slug}/**?inline=1`;
   await page.route(demoUrl, async (route) => {
     await heldDemo;

@@ -17,7 +17,7 @@ variants:
   - { id: html, label: HTML, files: [practice-rows.js, practice-rows.css, index.html] }
 poster: poster.webp
 jobs: [empty-state, onboarding, first-impression]
-pairs: [ghost-hand-demo, just-in-time-hint]
+pairs: [ghost-hand-demo]
 ---
 - Одна тренировочная строка — один жест, жест задаёт `data-teach`: `done` (кружок), `star` (звезда), `snooze` (смахнуть влево). Остальные контролы на строке-примере нарисованы пунктиром и не нажимаются.
 - Строка-пример: пунктирная рамка, содержимое на 0,5. Удачная попытка делает рамку сплошной, содержимое — полным, по краю расходится кольцо 900 мс, метка «Example» становится зелёной «Tried». В счётчике заполняется кружок этого жеста и меняется «N/3».

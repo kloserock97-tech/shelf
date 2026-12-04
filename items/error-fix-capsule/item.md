@@ -17,7 +17,6 @@ variants:
   - { id: html, label: HTML, files: [fix-capsule.js, fix-capsule.css, index.html] }
 poster: poster.webp
 jobs: [error, input, feedback]
-pairs: [feedforward-action]
 ---
 - Форма с `novalidate`, проверка — нативная (`required`, `type`) плюс свои правила из `data-check`. Итог правила уходит в `setCustomValidity`, поэтому стили держатся на `:invalid` и `:user-invalid`.
 - Правила:

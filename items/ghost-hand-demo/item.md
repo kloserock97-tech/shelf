@@ -16,7 +16,6 @@ demo:
 variants:
   - { id: html, label: HTML, files: [ghost-hand.js, ghost-hand.css, index.html] }
 poster: poster.webp
-pairs: [just-in-time-hint]
 ---
 - Путь руки — ключевые кадры поверх якорей: `{ el, x, y }` — точка внутри рамки элемента. Координаты читаются каждый кадр, поэтому жест попадает в нужную карточку на любой ширине и после перестройки сетки.
 - Шаги: `enter`, `move`, `press` (с `grab` берёт копию карточки), `release` (копия садится в слот), `tap` (копия перепрыгивает в слот), `wait`, `leave`, `clear`. У каждого своя длительность.

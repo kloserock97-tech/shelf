@@ -25,8 +25,8 @@ export const JOBS = [
 // Newest collections first: they hold the newest pieces. `cover` is the collection's art on All items, big one first, as an editor picks a playlist's cover: pieces whose
 // posters read at a glance, and no two alike side by side. Members without a cover fill in when a pick is missing.
 export const COLLECTIONS = [
-  { id: 'ai-native', label: 'AI-native', ru: 'AI-интерфейсы', icon: 'Sparkles', about: 'Working with a model: streams, doubt, edits you can take back, plans you can steer.', aboutRu: 'Работа с моделью: поток текста, сомнение, правки, которые можно вернуть, план, которым можно управлять.', cover: ['agent-plan-card', 'confidence-underline'] },
-  { id: 'from-research', label: 'From research', ru: 'Из исследований', icon: 'Microscope', about: 'Ideas from HCI papers, built to use.', aboutRu: 'Идеи из статей по HCI, собранные в рабочие вещи.', cover: ['bubble-target-cursor'] },
+  { id: 'ai-native', label: 'AI-native', ru: 'AI-интерфейсы', icon: 'Sparkles', about: 'Working with a model: streams, doubt, edits you can take back, plans you can steer.', aboutRu: 'Работа с моделью: поток текста, сомнение, правки, которые можно вернуть, план, которым можно управлять.', cover: ['agent-plan-card'] },
+  { id: 'from-research', label: 'From research', ru: 'Из исследований', icon: 'Microscope', about: 'Ideas from HCI papers, built to use.', aboutRu: 'Идеи из статей по HCI, собранные в рабочие вещи.', cover: [] },
   { id: 'feels-expensive', label: 'Feels expensive', ru: 'Выглядит дорого', icon: 'Gem', about: 'Material, light, glass and restraint.', aboutRu: 'Материал, свет, стекло и сдержанность.', cover: [] },
   { id: 'calm', label: 'Calm', ru: 'Спокойное', icon: 'Leaf', about: 'Slow motion and a quiet mood.', aboutRu: 'Неспешное движение и тихое настроение.', cover: [] },
   { id: 'depth', label: 'Depth', ru: 'Глубина', icon: 'Layers', about: 'Layers, tilt and 3D on a flat screen.', aboutRu: 'Слои, наклон и объём на плоском экране.', cover: [] },
