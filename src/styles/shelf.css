@@ -834,13 +834,13 @@ button.sh-menu__item { appearance: none; margin: 0; border: 0; width: 100%; back
   position: absolute; inset: var(--space-2) var(--space-2) auto; z-index: 2;
   display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); pointer-events: none;
 }
-.sh-preview-tools__size, .sh-preview-tools__theme {
+.sh-preview-tools__size, .sh-preview-tools__theme, .sh-ql__close {
   border-radius: var(--radius-pill); background: var(--bar); color: var(--label); box-shadow: var(--shadow-edge);
   backdrop-filter: blur(14px);
 }
 .sh-preview-tools__size { padding: 5px 8px; font: 500 11px/15px var(--font-mono); white-space: nowrap; }
 .sh-preview-tools__theme { pointer-events: auto; }
-.sh-preview-tools__theme:hover { background: var(--surface-raised); }
+.sh-preview-tools__theme:hover, .sh-ql__close:hover { background: var(--surface-raised); }
 .sh-preview-tools__theme[data-tone="dark"] .sh-preview-tools__moon,
 .sh-preview-tools__theme[data-tone="light"] .sh-preview-tools__sun { display: none; }
 .sh-card__try {
