@@ -230,7 +230,7 @@
   let opener = null;
   const nav = predictiveBack(app, {
     root,
-    onChange(top) { if (top === root && opener) opener.focus({ preventScroll: true }); }
+    onChange(top, _, { focus }) { if (focus && top === root && opener) opener.focus({ preventScroll: true }); }
   });
 
   function fill(id) {
@@ -249,9 +249,9 @@
     if (!b) return;
     opener = b;
     fill(b.dataset.trip);
-    nav.push(trip);
+    nav.push(trip, e.isTrusted);
   });
-  trip.querySelector('.nav-back').addEventListener('click', () => nav.back());
+  trip.querySelector('.nav-back').addEventListener('click', (e) => nav.back(e.isTrusted));
 
   document.addEventListener('shelf-showcase', ({ detail }) => {
     if (detail === 'peek') nav.preview(0.32);

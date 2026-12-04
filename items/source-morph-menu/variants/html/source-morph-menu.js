@@ -116,6 +116,9 @@
       head.replaceChildren(ghost);
     }
 
+    let focusMenu = true;
+    source.addEventListener('click', (e) => { focusMenu = e.isTrusted; });
+    source.addEventListener('keydown', () => { focusMenu = true; });
     menu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') measure(); });
     menu.addEventListener('toggle', (e) => {
       const open = e.newState === 'open';
@@ -124,7 +127,7 @@
       if (open) source.setAttribute('data-smm-under', '');
       // back on when the panel has flowed into it
       else unhide = setTimeout(() => source.removeAttribute('data-smm-under'), reduced.matches ? 0 : outMs());
-      if (open) {
+      if (open && focusMenu) {
         const first = menu.dataset.y === 'up' ? items[items.length - 1] : items[0];
         (items.find((i) => i.getAttribute('aria-checked') === 'true') ?? first)?.focus({ preventScroll: true });
       }
@@ -150,7 +153,7 @@
       if (item.getAttribute('role') === 'menuitemradio') items.forEach((i) => i.getAttribute('role') === 'menuitemradio' && i.setAttribute('aria-checked', String(i === item)));
       menu.dispatchEvent(new CustomEvent('smm:pick', { bubbles: true, detail: { item, value: item.dataset.value ?? item.textContent.trim() } }));
       menu.hidePopover();
-      source.focus({ preventScroll: true });
+      if (e.isTrusted) source.focus({ preventScroll: true });
     });
 
     // the panel is placed against the source once; if the page moves under it, it closes

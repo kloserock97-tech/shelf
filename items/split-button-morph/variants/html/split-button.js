@@ -112,19 +112,21 @@
 
     main.addEventListener('click', run);
 
+    let focusMenu = true;
+    toggle.addEventListener('click', (e) => { focusMenu = e.isTrusted; });
     menu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') place(); });
     menu.addEventListener('toggle', (e) => {
       const open = e.newState === 'open';
       toggle.setAttribute('aria-expanded', String(open));
-      if (open) current().focus({ preventScroll: true });
+      if (open && focusMenu) current().focus({ preventScroll: true });
     });
 
     menu.addEventListener('click', (e) => {
       const item = e.target.closest('.spb__item');
       if (!item) return;
-      choose(item, true);
+      choose(item, e.isTrusted);
       menu.hidePopover();
-      main.focus({ preventScroll: true });
+      if (e.isTrusted) main.focus({ preventScroll: true });
       run();
     });
 
@@ -143,6 +145,7 @@
     });
     // ArrowDown on the toggle opens the menu, like a select
     toggle.addEventListener('keydown', (e) => {
+      focusMenu = true;
       if (e.key === 'ArrowDown' && !menu.matches(':popover-open')) { e.preventDefault(); menu.showPopover({ source: toggle }); }
     });
 

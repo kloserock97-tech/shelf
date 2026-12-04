@@ -96,14 +96,14 @@ export function predictiveBack(stage, options = {}) {
     spring(commit ? 1 : 0, velocity, commit ? o.damping : 1, commit ? finishBack : finishCancel);
   }
 
-  function finishBack() {
+  function finishBack(focus = true) {
     const leaving = stack.pop();
     p = 0; lift = 0; mode = 'idle';
     render();
     layout(false);
     leaving.scrollTop = 0;
-    focusTitle(top());
-    o.onChange(top(), leaving);
+    if (focus) focusTitle(top());
+    o.onChange(top(), leaving, { focus });
   }
   function finishCancel() {
     p = 0; lift = 0; mode = 'idle';
@@ -231,17 +231,17 @@ export function predictiveBack(stage, options = {}) {
   });
 
   /* ---------- programmatic ---------- */
-  function back() {
+  function back(focus = true) {
     if (stack.length < 2 || mode === 'commit' || mode === 'push') return;
     cancelAnimationFrame(raf);
     dir = 1; lift = 0; y = stage.clientHeight / 2;
     mode = 'commit';
     stage.classList.add('is-auto'); // a button press: the same motion, no finger arrow
     layout(true);
-    spring(1, reduced.matches ? 0 : 0.6, 1, finishBack);
+    spring(1, reduced.matches ? 0 : 0.6, 1, () => finishBack(focus));
   }
 
-  function push(page) {
+  function push(page, focus = true) {
     if (mode !== 'idle' || page === top()) return;
     stack.push(page);
     page.scrollTop = 0;
@@ -254,8 +254,8 @@ export function predictiveBack(stage, options = {}) {
       mode = 'idle';
       render();
       layout(false);
-      focusTitle(page);
-      o.onChange(page, null);
+      if (focus) focusTitle(page);
+      o.onChange(page, null, { focus });
     });
   }
 
