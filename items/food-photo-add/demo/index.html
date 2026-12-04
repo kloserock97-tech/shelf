@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Добавление еды по фото</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; display: grid; place-items: center; min-height: 100svh; }
+    video {
+      display: block;
+      width: min(100%, 42svh);
+      max-height: calc(100svh - 16px);
+      border-radius: 18px;
+      outline-offset: 4px;
+      background: #edf3fa;
+    }
+  </style>
+</head>
+<body>
+  <video aria-label="Добавление гречки в завтрак по фотографии"
+    controls muted playsinline loop preload="metadata"
+    poster="../../../media/food-photo-add/poster.jpg"
+    src="../../../media/food-photo-add/loop.mp4">
+    <a href="../../../media/food-photo-add/loop.mp4">Скачать анимацию</a>
+  </video>
+  <script>
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelector('video').play().catch(() => {});
+    }
+  </script>
+</body>
+</html>
