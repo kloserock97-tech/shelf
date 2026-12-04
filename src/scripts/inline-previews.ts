@@ -80,7 +80,9 @@ export function initInlinePreviews(grid: HTMLElement, reduceMotion: MediaQueryLi
       const scene = frame.contentDocument;
       scene?.addEventListener('click', (event) => {
         if (event.defaultPrevented || !event.detail || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (event.target !== scene.body && event.target !== scene.documentElement) return;
+        const hit = event.target as Element | null;
+        const stageRoot = hit?.parentElement === scene.body && hit?.matches('main:not([tabindex]):not([contenteditable])');
+        if (hit !== scene.body && hit !== scene.documentElement && !stageRoot) return;
         const card = player.closest<HTMLElement>('.sh-card');
         if (card) openCard(card);
       });
