@@ -3,6 +3,10 @@
 
   const count = 96;
   const step = 1 / 240;
+  const headspace = .223;
+  const bottomInset = 13;
+  const fillScale = .995;
+  const labelReferenceFill = .45;
   const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
   const fragment = `#version 300 es
   precision highp float;
@@ -34,6 +38,18 @@
     return vec2(.94,.34)*sin(dot(p,vec2(31.,15.))-time*2.2)
          + vec2(-.43,.90)*sin(dot(p,vec2(-23.,42.))+time*1.7)*.62
          + vec2(.57,-.81)*sin(dot(p,vec2(69.,-51.))-time*3.5)*.27;
+  }
+
+  vec2 refractedInkUV(vec2 p, float rim, float depth, vec3 rayBend, vec2 detail, float time) {
+    // Map the contact line to itself, then gradually return to screen coordinates.
+    float growth = 1.-exp(-depth/11.);
+    float envelope = bump(depth,53.);
+    float ripple = sin(29.*p.x + 17.*rim - 1.9*time + 3.5*detail.y);
+    float lateral = clamp(54.*rayBend.x + 25.*detail.x + 5.*ripple,-14.,14.);
+    float stretch = (.80+.09*ripple)*bump(depth,45.);
+    float sampleX = p.x + lateral*growth*envelope/size.x;
+    float sampleY = surface(sampleX) + (p.y-rim)*(1.-stretch);
+    return vec2(sampleX,sampleY);
   }
 
   void main() {
@@ -96,8 +112,15 @@
     body += vec3(.36,.62,.70)*highlight*(.22+.22*bend)*(.66+.34*beam);
     body += vec3(.020,.072,.087)*wall*bend*(.25+impact*.75);
     vec3 color = mix(air,body,wet);
-    // The HUD is composited after the optics and shares no water coordinates.
-    pixel = vec4(mix(clamp(color,0.,1.),vec3(.96,.985,1.),texture(ink,p).a),1.);
+    // Only the submerged ink sees the curved interface. The texture stays fixed.
+    vec2 inkUV = p;
+    if (depth > 0. && reduced < .5) {
+      inkUV = refractedInkUV(p,rim,depth,transmission-incoming,detail,time);
+    }
+    float label = texture(ink,inkUV).a;
+    vec3 dryInk = vec3(.96,.985,1.);
+    vec3 wetInk = mix(vec3(.83,.944,.99),dryInk,.42*bend+.18*highlight);
+    pixel = vec4(mix(clamp(color,0.,1.),mix(dryInk,wetInk,wet),label),1.);
   }`;
 
   function makeRenderer(canvas, ink) {
@@ -226,8 +249,8 @@
     }
 
     function geometry() {
-      const top = height * .223;
-      const bottom = height - 13;
+      const top = height * headspace;
+      const bottom = Math.max(top, height - bottomInset);
       const capacity = bottom - top;
       const fraction = clamp(reduced ? target.fill : fill, 0, 1);
       let min = Infinity, max = -Infinity;
@@ -241,7 +264,7 @@
         max = Math.max(max, line[i]);
       }
       // Keep a visible surface at full. The headspace is part of the tank.
-      const volume = capacity * fraction * .995;
+      const volume = capacity * fraction * fillScale;
       let low = top - max, high = bottom - min;
       for (let iteration = 0; iteration < 16; iteration++) {
         const middle = (low + high) * .5;
@@ -261,7 +284,10 @@
       const label = `${Math.round(target.fill * 100)}%`;
       const top = Math.max(6, labelTop), bottom = Math.min(height - 6, labelBottom);
       const fontSize = Math.max(1, Math.min(76, width * .183, (bottom - top) * .75));
-      const baseline = top + (bottom-top)*.51 + fontSize*.32;
+      // Use a fixed design fill for registration, independent of the live surface.
+      const restLine = (height - bottomInset) * (1 - labelReferenceFill * fillScale)
+        + height * headspace * labelReferenceFill * fillScale;
+      const baseline = clamp(restLine + fontSize * .39, top + fontSize * .78, bottom - fontSize * .19);
       const inkChanged = label !== previousLabel || baseline !== previousLabelY;
       if (inkChanged) {
         text.setTransform(scale, 0, 0, scale, 0, 0);
