@@ -11,7 +11,7 @@
   uniform vec2 size;
   uniform float crest[96];
   uniform sampler2D ink;
-  uniform float t, tilt, light, impact, reduced;
+  uniform float t, light, impact, reduced;
 
   float surface(float x) {
     float p = clamp(x, 0., 1.) * 95.;
@@ -21,104 +21,83 @@
   float bump(float x, float width) {
     return exp(-x*x/(width*width));
   }
-  float beam(float x, float y, float axis, float spread) {
-    float width = spread + .044 * smoothstep(0.,1.,y);
-    float feather = bump(x-axis,width);
-    return feather * (.63 + .37 * bump(x-axis,width*.42));
+  vec3 environment(vec2 p, float incidence) {
+    float side = p.x + .42*p.y;
+    vec3 sky = mix(vec3(.026,.132,.203), vec3(.20,.51,.67), smoothstep(.16,1.27,side));
+    float window = bump(p.x + p.y*.43 - .90 - incidence*.12,.19);
+    float windowEdge = bump(p.x + p.y*.43 - 1.04 - incidence*.12,.054);
+    return sky + window*vec3(.14,.29,.35) + windowEdge*vec3(.12,.22,.24);
   }
+
+  // Three crossing wave trains provide derivatives below the height-field resolution.
+  vec2 microGradient(vec2 p, float time) {
+    return vec2(.94,.34)*sin(dot(p,vec2(31.,15.))-time*2.2)
+         + vec2(-.43,.90)*sin(dot(p,vec2(-23.,42.))+time*1.7)*.62
+         + vec2(.57,-.81)*sin(dot(p,vec2(69.,-51.))-time*3.5)*.27;
+  }
+
   void main() {
-    vec2 p = vec2(uv.x, 1. - uv.y);
+    vec2 p = vec2(uv.x,1.-uv.y);
     float x = p.x;
-    float y = p.y;
     float rim = surface(x);
-    float depth = (y - rim) * size.y;
-    float dx = 1. / 95.;
-    float left = surface(x - dx);
-    float right = surface(x + dx);
-    float normal = (right - left) * size.y / (2. * dx * size.x);
-    float curve = (left + right - 2. * rim) * size.y;
-    float wall = exp(-x * 70.) + exp(-(1. - x) * 70.);
-    float ray = y + .38 * x + tilt * .04;
-    vec3 air = mix(vec3(.016,.116,.184), vec3(.018,.302,.403), smoothstep(-.03,.86,ray));
-    air += vec3(.036,.105,.124) * bump(ray - .78,.16);
-    air += vec3(.045,.116,.138) * smoothstep(.58,1.13,y);
-    float distanceFromCenter = length((p - vec2(.53,.43)) * vec2(1.1,.66));
-    air *= 1. - .27 * smoothstep(.28,.76,distanceFromCenter);
-    float angle = .39 + light * .17;
-    float beamAxis = .89 - y * angle;
-    float airyBeam = beam(x,y,beamAxis,.079) + .46*beam(x,y,beamAxis - .20,.041);
-    float distantHaze = bump(x - .84 + .63 * y + .06 * sin(y * 6.),.36)
-                      * smoothstep(.04,.80,y);
-    air += vec3(.043,.095,.131) * distantHaze + vec3(.040,.114,.145) * airyBeam;
+    float dx = 1./95.;
+    float slope = (surface(x+dx)-surface(x-dx))*size.y/(2.*dx*size.x);
+    float signedDepth = (p.y-rim)*size.y*inversesqrt(1.+slope*slope);
+    float depth = max(0.,signedDepth);
+    float wet = smoothstep(-.65,.65,signedDepth);
+    float edge = min(x,1.-x);
+    float wall = exp(-edge*56.);
+    float time = t*(1.-reduced);
 
-    float travel = max(depth, 0.);
-    float slow = exp(-travel / 98.);
-    float lens = exp(-travel / 30.);
-    vec3 cyan = vec3(.005,.484,.644);
-    vec3 bulk = mix(air * vec3(.90,1.09,1.14) + vec3(.012,.044,.061), cyan, .73 * slow);
-    bulk = mix(bulk, vec3(.38,.60,.65), .48 * smoothstep(.63,1.22,ray));
-    float shaft = bump(ray + .043 * sin(7. * x + t*.42) - 1.06 - light * .12,.11);
-    float shaft2 = bump(ray - .70 + light * .07,.074);
-    // Continue the same incident rays below the waterline with a new direction.
-    // Snell's law for the air-to-water interface (n ≈ 1.333).
-    float normalAngle = atan(clamp(normal, -1.8, 1.8));
-    float refractedAngle = asin(sin(atan(-angle) - normalAngle) / 1.333) + normalAngle;
-    float underwaterAxis = beamAxis + (travel / size.y) * (tan(refractedAngle) + angle);
-    float opticalPath = travel / max(.43, cos(refractedAngle));
-    float transmitted = beam(x,y,underwaterAxis,.064) + .39*beam(x,y,underwaterAxis - .20,.033);
-    float waterLight = transmitted * exp(-opticalPath / 280.);
-    float shade = bump(ray + .025 * cos(11. * x) - .91,.064);
-    bulk += (shaft*.22 + shaft2*.071) * vec3(.65,.86,1.);
-    bulk += vec3(.078,.180,.211) * waterLight;
-    bulk *= 1. - shade*.16;
+    vec3 air = environment(p,light)*.52;
+    air *= .72+.28*bump(x-.53,.57);
+    if (wet <= 0.) {
+      pixel = vec4(mix(air,vec3(.96,.985,1.),texture(ink,p).a),1.);
+      return;
+    }
 
-    // A second projected line forms the visible thickness of the rolled crest.
-    float facet = sin(x*28. + normal*3. + t*.62) + .45*sin(x*61. - t*.8);
-    float lip = (3.4 + 3.7 * abs(normal) + 8. * abs(curve)) * (1. + facet*.19);
-    float rolled = bump(depth - lip, 1.8 + lip*.22);
-    float focus = .46 + .54 * bump(facet - .24,.59);
-    float lensBand = bump(depth - lip*.59, lip*.76);
-    bulk += vec3(.11,.55,.78) * lensBand * (.20 + impact*.12) * focus;
-    bulk += vec3(.40,.83,.98) * rolled * focus * (.09 + impact*.13);
-    float refractedRay = 46.*x + 5.*sin(x*9. + normal*2.) + travel*.106 + 2.*t + curve*3.;
-    float caustic = bump(sin(refractedRay) + .31*sin(refractedRay*.43 + 4.),.23);
-    bulk += vec3(.23,.64,.81) * caustic * exp(-travel/18.) * smoothstep(lip*.5,lip+5.,depth)
-        * focus * (.035 + impact*.095);
+    // The surface, near wall and deeper body share a continuously changing normal.
+    float bend = exp(-depth/(16.+7.*abs(slope)));
+    vec2 projected = vec2(x,(p.y-rim)*size.y/size.x) + vec2(0.,rim*.35);
+    vec2 detail = microGradient(projected,time) * (.04+.09*impact) * (1.-reduced);
+    vec3 normal = normalize(vec3(-slope*bend + detail.x,
+                                  mix(.035,.96,bend)+detail.y*bend,
+                                  mix(1.,.29,bend)));
+    vec3 view = normalize(vec3((x-.5)*.45,.17,1.));
+    vec3 incoming = -view;
+    vec3 reflection = reflect(incoming,normal);
+    vec3 transmission = refract(incoming,normal,1./1.333);
+    float facing = max(0.,dot(normal,view));
+    float fresnel = .0204 + .9796*pow(1.-facing,5.);
 
-    float shimmer = .5 + .5 * sin(19. * x + t * 1.6 + 13. * rim + normal * 2.9);
-    float glint = pow(shimmer, 6.) * (.28 + .72 * clamp(abs(curve)*3.5 + impact*.5 + abs(normal)*.24,0.,1.));
-    float reflection = bump(normal - tilt * .58 - .08 - light * .34,.35);
-    float fresnel = .0204 + .9796 * pow(1. - max(0.,cos(atan(-angle) - normalAngle)),5.);
-    float specular = bump(normalAngle - light*.27 + .17,.24)
-                   * pow(.5 + .5*sin(x*32. + rim*14. - t*.7),9.);
-    float rimLight = bump(depth, 1.15) * (.093 + .16 * reflection + .38 * glint
-                     + .24*specular + 1.2*fresnel);
-    float softLight = exp(-travel / 10.) * (.065 + .18*glint) * smoothstep(0.,2.,depth);
-    bulk += vec3(.34,.89,1.) * (rimLight + softLight);
-    bulk += vec3(.19,.76,1.) * wall * lens * (.14 + .32*impact);
-    bulk -= vec3(.01,.061,.078) * bump(depth-13.,8.) * (.45 + .55*(1.-reflection));
+    // Trace a short optical path through the depth of the vessel.
+    float path = (31.+depth*.76)/max(.31,-transmission.z);
+    vec2 through = p + transmission.xy*path/size;
+    vec3 back = environment(through,light);
+    vec3 extinction = exp(-vec3(.0091,.0036,.0019)*path);
+    vec3 scatter = vec3(.024,.216,.269);
+    vec3 body = back*extinction + scatter*(1.-extinction);
+    body *= .92 + .10*bump(depth/size.y-.22,.39);
 
-    float wet = smoothstep(-.6,.6,depth);
-    vec3 color = mix(air,bulk,wet);
-    color += vec3(.18,.49,.57) * rimLight * (1. - wet) * .27;
-    // Sample the actual glyph mask through a curved air–water interface.
-    // Near the lip successive pixels sample almost the same row of the glyph,
-    // stretching its submerged strokes while the dry part remains registered.
-    float slope = clamp(normal, -2., 2.);
-    vec2 rayInWater = refract(vec2(0., 1.), normalize(vec2(slope, -1.)), 1./1.333);
-    float roll = sin(27.*x - 1.3*t + 2.2*slope) + .36*sin(52.*x + .8*t);
-    float footprint = 1. - exp(-travel / 9.);
-    float nearRim = exp(-travel / 49.);
-    float thickness = 26. + 14.*impact;
-    vec2 bend = rayInWater * thickness / max(rayInWater.y,.4);
-    float stretch = (1.-exp(-travel/32.)) * (24. + 6.*roll + 5.*impact);
-    vec2 shift = vec2((bend.x + 5.*roll + 4.*clamp(curve,-1.,1.))*footprint,
-                      -stretch + 3.*slope*roll*footprint) * nearRim;
-    vec2 sampleAt = p + shift / size * wet * (1. - reduced);
-    float label = texture(ink,sampleAt).a;
-    vec3 lettering = mix(vec3(.96,.985,1.),vec3(.80,.924,.97),wet*(.53+.35*nearRim));
-    color = mix(color,lettering,label);
-    pixel = vec4(clamp(color,0.,1.),1.);
+    // Perturbed normals focus light into broad, depth-softened caustics.
+    vec2 focusUV = through + detail*depth/size;
+    float phaseA = dot(focusUV,vec2(43.,-27.)) + time*.63;
+    float phaseB = dot(focusUV,vec2(-37.,51.)) - time*.82;
+    float folds = abs(cos(phaseA)+.91*cos(phaseB)+.32*sin(phaseA*1.64+phaseB));
+    float focus = 1.-smoothstep(.025,.22+depth*.0025,folds);
+    float beam = bump(through.x+through.y*.43-.92-light*.12,.22);
+    body += vec3(.05,.22,.27)*focus*beam*exp(-depth/126.)*(.16+.25*impact);
+
+    vec2 reflectedUV = vec2(.5+reflection.x*.57,1.-reflection.y*.79);
+    vec3 mirror = environment(reflectedUV,light);
+    vec3 halfVector = normalize(view+normalize(vec3(-.32+light*.32,.77,.56)));
+    float highlight = pow(max(0.,dot(normal,halfVector)),37.);
+    body = mix(body,mirror,clamp(fresnel*.93,0.,1.));
+    body += vec3(.36,.62,.70)*highlight*(.22+.22*bend)*(.66+.34*beam);
+    body += vec3(.020,.072,.087)*wall*bend*(.25+impact*.75);
+    vec3 color = mix(air,body,wet);
+    // The HUD is composited after the optics and shares no water coordinates.
+    pixel = vec4(mix(clamp(color,0.,1.),vec3(.96,.985,1.),texture(ink,p).a),1.);
   }`;
 
   function makeRenderer(canvas, ink) {
@@ -147,7 +126,7 @@
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     shaders.forEach(shader => gl.deleteShader(shader));
     gl.useProgram(program);
-    const uniforms = Object.fromEntries(['size','crest[0]','ink','t','tilt','light','impact','reduced']
+    const uniforms = Object.fromEntries(['size','crest[0]','ink','t','light','impact','reduced']
       .map(name => [name, gl.getUniformLocation(program,name)]));
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -158,12 +137,11 @@
     gl.uniform1i(uniforms.ink, 0);
 
     return {
-      draw(width, height, line, time, tilt, light, impact, reduced, inkChanged) {
+      draw(width, height, line, time, light, impact, reduced, inkChanged) {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(uniforms.size, width, height);
         gl.uniform1fv(uniforms['crest[0]'], line);
         gl.uniform1f(uniforms.t, time);
-        gl.uniform1f(uniforms.tilt, tilt);
         gl.uniform1f(uniforms.light, light);
         gl.uniform1f(uniforms.impact, impact);
         gl.uniform1f(uniforms.reduced, Number(reduced));
@@ -189,7 +167,8 @@
       try { renderer = makeRenderer(canvas, ink); }
       catch { renderer = null; }
       canvas.dataset.renderer = renderer ? 'webgl2' : 'canvas';
-      canvas.after(backup);
+      if (renderer) backup.remove();
+      else canvas.after(backup);
     }
     connectRenderer();
     const wave = new Float32Array(count);
@@ -203,14 +182,6 @@
     let reduced = false, active = true, width = 1, height = 1, scale = 1;
     let previousLabel = '', previousLabelY = 0;
     let labelTop = 0, labelBottom = Infinity;
-    const edges = [0, 1].map(side => ({ side, age: 2, energy: 0, previousY: NaN, lift: 0 }));
-    const drops = [];
-    let sprayWasVisible = false;
-    function waterY(x) {
-      const index = clamp(x / width, 0, 1) * (count - 1);
-      const i = Math.min(count - 2, Math.floor(index));
-      return height * (line[i] + (line[i + 1] - line[i]) * (index - i));
-    }
     let gesture, onInteract, pullEdge = 0, pullTarget = 0, pull = 0, pullSpeed = 0;
     const pointerEvents = new AbortController();
 
@@ -229,7 +200,7 @@
       light += (target.light - light) * step * 9;
       pullSpeed += ((pullTarget - pull) * 940 - pullSpeed * 41) * step;
       pull += pullSpeed * step;
-      const drive = clamp(tiltSpeed * 2.45 - target.force * 7.8, -13, 13);
+      const drive = clamp(tiltSpeed * 3.4 - target.force * 9.6, -19, 19);
       impact *= Math.exp(-step * 4.2);
       // Zero-gradient boundary conditions reflect each packet back into the tank.
       // The edge drive is confined to the meniscus so it launches from the wall.
@@ -245,100 +216,13 @@
       const mean = next.reduce((sum, value) => sum + value, 0) / count;
       let activity = 0;
       for (let i = 0; i < count; i++) {
-        wave[i] = clamp(next[i] - mean, -.056, .056);
+        wave[i] = clamp(next[i] - mean, -.093, .093);
         activity = Math.max(activity, Math.abs(wave[i]), Math.abs(speed[i]) * .018);
       }
       impact = Math.max(impact, Math.min(1, Math.abs(speed[0] - speed[count - 1]) * 1.7));
       return Math.max(activity, Math.abs(tiltSpeed)*.03, Math.abs(levelSpeed)*.03,
                       Math.abs(target.fill - fill), Math.abs(target.tilt - tilt)*.1,
                       Math.abs(target.light - light)*.05, impact*.01, Math.abs(pullTarget - pull)*.002, Math.abs(pullSpeed)*.0002);
-    }
-
-    function advanceSpray(dt) {
-      for (const edge of edges) {
-        const y = waterY(edge.side * width);
-        const rise = Number.isFinite(edge.previousY) ? (edge.previousY - y) / dt : 0;
-        edge.previousY = y;
-        edge.age += dt;
-        if (y < 8 || y > height - 4 || reduced || edge.age < .52 || rise < width * .24) continue;
-        edge.age = 0;
-        edge.energy = clamp(rise / (width * 1.4), .22, 1);
-        edge.lift = Math.min(width * (.065 + .105 * edge.energy), y - 3);
-        // The wall redirects the rising sheet inward. Spray tears off its tip.
-        edge.emitted = false;
-      }
-      for (const edge of edges) {
-        if (edge.age < .14 || edge.age > .45 || edge.emitted || !edge.energy) continue;
-        edge.emitted = true;
-        const tip = sheetTip(edge);
-        for (let i = 0; i < 2 + Math.round(edge.energy * 6) && drops.length < 32; i++) {
-          const direction = edge.side ? -1 : 1;
-          drops.push({ x: tip.x, y: tip.y,
-            vx: direction * width * (.04 + Math.random() * .24) * (.65 + edge.energy),
-            vy: -width * (.08 + Math.random() * .29) * (.65 + edge.energy),
-            r: width * (.0026 + Math.random() * .0045), age: 0 });
-        }
-      }
-      for (let i = drops.length - 1; i >= 0; i--) {
-        const d = drops[i];
-        d.age += dt;
-        d.vy += width * 1.9 * dt;
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
-        if (d.y + d.r >= waterY(d.x) && d.vy > 0) {
-          impulse(clamp(d.x / width, 0, 1), .025 * d.r, .023);
-          drops.splice(i, 1);
-        } else if (d.age > 1.3 || d.x < 0 || d.x > width) drops.splice(i, 1);
-      }
-    }
-
-    function sheetTip(edge) {
-      const u = Math.min(1, edge.age / .55);
-      const direction = edge.side ? -1 : 1;
-      const x = edge.side * width + direction * edge.lift * (.13 + u * .98);
-      const lift = edge.lift * Math.sin(Math.PI * u) * (1 - .30 * u);
-      return { x, y: waterY(x) - lift, lift, direction };
-    }
-
-    function drawSpray(ctx) {
-      for (const edge of edges) {
-        if (edge.age >= .55 || !edge.energy) continue;
-        const wallX = edge.side * width;
-        const { x, y, lift, direction } = sheetTip(edge);
-        const footX = x + direction * lift * .12;
-        const baseY = waterY(wallX);
-        // A thin, tapering sheet: the leading lip curls over the returning water.
-        ctx.beginPath();
-        ctx.moveTo(wallX, baseY - lift * .60);
-        ctx.bezierCurveTo(wallX + direction * lift * .17, baseY - lift * 1.15,
-                          x - direction * lift * .14, y - lift * .22, x, y);
-        ctx.bezierCurveTo(x - direction * lift * .42, y - lift * .12,
-                          x - direction * lift * .5, waterY(footX), footX, waterY(footX) + 2);
-        ctx.lineTo(wallX, baseY + 2);
-        ctx.closePath();
-        const tint = ctx.createLinearGradient(0, y - 2, 0, Math.max(y + 1, baseY + 3));
-        tint.addColorStop(0, 'rgba(159,225,237,.80)');
-        tint.addColorStop(.22, 'rgba(51,161,190,.83)');
-        tint.addColorStop(1, 'rgba(10,128,163,.18)');
-        ctx.fillStyle = tint;
-        ctx.fill();
-      }
-      for (const d of drops) {
-        ctx.save();
-        ctx.translate(d.x,d.y);
-        ctx.rotate(Math.atan2(d.vy,d.vx));
-        const elongation = 1 + Math.min(.6, Math.hypot(d.vx,d.vy)/width);
-        ctx.scale(elongation, 1/Math.sqrt(elongation));
-        ctx.beginPath();
-        ctx.arc(0, 0, d.r, 0, Math.PI*2);
-        ctx.fillStyle = 'rgba(94,183,206,.84)';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-d.r*.25, -d.r*.30, d.r*.33, 0, Math.PI*2);
-        ctx.fillStyle = 'rgba(226,250,255,.9)';
-        ctx.fill();
-        ctx.restore();
-      }
     }
 
     function geometry() {
@@ -353,13 +237,6 @@
         const span = (x - pullEdge) / .088;
         const held = pull * Math.exp(-span * span);
         line[i] = reduced ? 0 : width * ((x - .5)*tilt + wave[i]) - (1.9 + impact*2.4)*wall + held;
-        for (const edge of edges) {
-          if (reduced || edge.age >= 1.2 || !edge.energy) continue;
-          const distance = Math.abs(x-edge.side);
-          const progress = (distance - .51*edge.age) / (.046 + .035*edge.age);
-          const decay = Math.exp(-3.2*edge.age) * Math.min(1,edge.age*13);
-          line[i] -= width*.10 * edge.energy * decay * (1-2*progress*progress)*Math.exp(-progress*progress);
-        }
         min = Math.min(min, line[i]);
         max = Math.max(max, line[i]);
       }
@@ -377,18 +254,14 @@
       }
       for (let i = 0; i < count; i++) line[i] = ((low + high) * .5 + line[i]) / height;
       if (fraction <= .0001) line.fill(1.01);
-      return fraction;
     }
 
-    function draw(dt = 0) {
-      const fraction = geometry();
-      const label = `${Math.round(fraction * 100)}%`;
+    function draw() {
+      geometry();
+      const label = `${Math.round(target.fill * 100)}%`;
       const top = Math.max(6, labelTop), bottom = Math.min(height - 6, labelBottom);
       const fontSize = Math.max(1, Math.min(76, width * .183, (bottom - top) * .75));
-      // Reserve room for the descent and its refracted image at both extremes.
-      const baseline = clamp(Math.round(waterY(width * .18) + fontSize * .58),
-                             top + fontSize * .80, bottom - fontSize * .28);
-      if (dt > 0) advanceSpray(dt);
+      const baseline = top + (bottom-top)*.51 + fontSize*.32;
       const inkChanged = label !== previousLabel || baseline !== previousLabelY;
       if (inkChanged) {
         text.setTransform(scale, 0, 0, scale, 0, 0);
@@ -400,7 +273,7 @@
         previousLabel = label;
         previousLabelY = baseline;
       }
-      if (renderer) renderer.draw(width, height, line, clock, tilt, light, impact, reduced, inkChanged);
+      if (renderer) renderer.draw(width, height, line, clock, light, impact, reduced, inkChanged);
       else if (fallback) {
         fallback.setTransform(scale, 0, 0, scale, 0, 0);
         const air = fallback.createLinearGradient(0, 0, width, height);
@@ -408,7 +281,6 @@
         air.addColorStop(1, '#326879');
         fallback.fillStyle = air;
         fallback.fillRect(0, 0, width, height);
-        fallback.drawImage(ink, 0, 0, width, height);
         fallback.beginPath();
         line.forEach((value, i) => fallback.lineTo(i * width / (count - 1), value * height));
         fallback.lineTo(width, height);
@@ -418,31 +290,8 @@
         water.addColorStop(1, '#548795');
         fallback.fillStyle = water;
         fallback.fill();
-        fallback.save();
-        fallback.clip();
-        if (reduced) fallback.drawImage(ink, 0, 0, width, height);
-        else {
-          // Project narrow strips of the same ink mask around the local waterline.
-          const endX = Math.min(width, width*.058 + fontSize*3);
-          for (let x = 0; x < endX; x += 3) {
-            const rim = waterY(x + 1.5);
-            const slope = (waterY(x + 3) - waterY(x)) / 3;
-            const strength = Math.exp(-Math.abs(baseline - fontSize*.35 - rim) / 45);
-            const stretch = 1 + .68 * strength;
-            const sourceX = clamp(x + slope * 6 * strength, 0, width - 3);
-            fallback.drawImage(ink, sourceX*scale, 0, 3*scale, ink.height,
-                               x, rim*(1-stretch), 3, height*stretch);
-          }
-        }
-        fallback.restore();
+        fallback.drawImage(ink, 0, 0, width, height);
       }
-      const hasSpray = drops.length > 0 || edges.some(edge => edge.age < .55 && edge.energy > 0);
-      if (fallback && (hasSpray || sprayWasVisible)) {
-        fallback.setTransform(scale, 0, 0, scale, 0, 0);
-        if (renderer) fallback.clearRect(0, 0, width, height);
-        if (hasSpray) drawSpray(fallback);
-      }
-      sprayWasVisible = hasSpray;
     }
 
     function contextLost(event) {
@@ -479,8 +328,8 @@
         accumulator -= step;
         clock += step;
       }
-      draw(dt);
-      if (activity > .00022 || sprayWasVisible) request();
+      draw();
+      if (activity > .00022) request();
       else last = accumulator = 0;
     }
 
@@ -491,7 +340,6 @@
       canvas.width = ink.width = backup.width = Math.round(width * scale);
       canvas.height = ink.height = backup.height = Math.round(height * scale);
       previousLabel = '';
-      for (const edge of edges) edge.previousY = NaN;
       draw();
     });
     resize.observe(canvas);
@@ -600,8 +448,6 @@
         tilt = tiltSpeed = levelSpeed = impact = last = accumulator = 0;
         gesture = undefined;
         pull = pullTarget = pullSpeed = 0;
-        drops.length = 0;
-        edges.forEach(edge => { edge.age = 2; edge.energy = 0; edge.previousY = NaN; });
         wave.fill(0);
         speed.fill(0);
         cancelAnimationFrame(frame);

@@ -64,7 +64,7 @@ export function mountWaterHorizon(container) {
     add.forEach(button => { button.disabled = amount >= goal; });
   }
 
-  // Keep the optical image inside the measured gap even at full volume or text zoom.
+  // Anchor the percentage between the header and controls, including at text zoom.
   const header = container.querySelector('.water--head');
   const actions = container.querySelector('.water--actions');
   const layout = new ResizeObserver(() => {
