@@ -1,0 +1,170 @@
+.psb-example {
+  --psb-surface: light-dark(#fff, #262a32);
+  --psb-text: light-dark(#17191e, #f5f6fa);
+  --psb-secondary: light-dark(#525661, #b4b9c5);
+  --psb-accent: #0077ff;
+  --psb-track: light-dark(#e8f2ff, #37475c);
+  --psb-done: #4bb34b;
+  --psb-landing: 350ms cubic-bezier(.22, .61, .36, 1);
+  color: var(--psb-text);
+  font: 400 15px/1.35 system-ui, sans-serif;
+}
+
+.psb-slot {
+  position: relative;
+  height: 0;
+  transition: height var(--psb-landing);
+}
+
+.psb-slot[data-phase='docked'] { height: 76px; }
+
+.psb-notice {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: 168px;
+  max-width: 100%;
+  height: 104px;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  background: var(--psb-surface);
+  box-shadow: 0 1px 2px #0000000c, 0 8px 24px #00000014;
+  pointer-events: none;
+}
+
+[data-phase='idle'] > .psb-notice { visibility: hidden; }
+[data-phase='progress'] > .psb-notice { animation: psb-appear 150ms ease-out both; }
+[data-phase='docked'] > .psb-notice {
+  left: 0;
+  width: 100%;
+  height: 64px;
+  transform: none;
+  transition: left var(--psb-landing), width var(--psb-landing), height var(--psb-landing), transform var(--psb-landing);
+}
+
+.psb-badge {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  transform: translateX(-50%);
+}
+
+.psb-ring, .psb-fill { position: absolute; inset: 0; width: 100%; height: 100%; }
+.psb-ring { fill: none; stroke: var(--psb-track); stroke-width: 4; transition: opacity 120ms ease-out; }
+.psb-arc {
+  stroke: var(--psb-accent);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.psb-fill { border-radius: 50%; background: var(--psb-done); opacity: 0; }
+.psb-check {
+  position: relative;
+  width: 50%;
+  height: 50%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+[data-phase='progress'] .psb-arc { animation: psb-draw-ring 720ms cubic-bezier(.32, .05, .35, .98) both; }
+[data-phase='success'] .psb-badge {
+  top: -1px;
+  width: 60px;
+  height: 60px;
+  animation: psb-lift-badge 360ms cubic-bezier(.2, .65, .3, 1) both;
+}
+[data-phase='success'] .psb-ring { opacity: 0; }
+[data-phase='success'] .psb-fill { animation: psb-grow-fill 170ms ease-out both; }
+[data-phase='success'] .psb-check { animation: psb-reveal-check 170ms 70ms ease-out both; }
+[data-phase='docked'] .psb-badge {
+  left: 34px;
+  width: 36px;
+  height: 36px;
+  animation: psb-land-badge var(--psb-landing) both;
+}
+[data-phase='docked'] .psb-ring { opacity: 0; }
+[data-phase='docked'] :is(.psb-fill, .psb-check) { opacity: 1; }
+
+.psb-copy {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  transform: translateX(-50%);
+  text-align: center;
+}
+.psb-copy strong { font-size: 15px; font-weight: 650; }
+.psb-caption { visibility: hidden; opacity: 0; color: var(--psb-secondary); font-size: 13px; }
+[data-phase='docked'] .psb-copy {
+  top: 14px;
+  left: 64px;
+  max-width: calc(100% - 76px);
+  transform: none;
+  text-align: left;
+  transition: left var(--psb-landing), top var(--psb-landing), transform var(--psb-landing);
+}
+[data-phase='docked'] .psb-caption { visibility: visible; opacity: 1; transition: opacity 160ms ease-out 120ms; }
+
+.psb-button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--psb-accent);
+  color: #fff;
+  cursor: pointer;
+  font: 600 15px/1.25 system-ui, sans-serif;
+}
+.psb-button[aria-disabled='true'] { cursor: progress; opacity: .75; }
+.psb-button:focus-visible { outline: 2px solid var(--psb-accent); outline-offset: 3px; }
+.psb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@keyframes psb-appear {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes psb-draw-ring {
+  from { stroke-dashoffset: 1; }
+  90%, to { stroke-dashoffset: 0; }
+}
+@keyframes psb-lift-badge {
+  from { top: 14px; width: 48px; height: 48px; }
+  72%, to { top: -1px; width: 60px; height: 60px; }
+}
+@keyframes psb-land-badge {
+  from { top: -1px; left: 50%; width: 60px; height: 60px; }
+  to { top: 14px; left: 34px; width: 36px; height: 36px; }
+}
+@keyframes psb-grow-fill {
+  from { opacity: 0; transform: scale(.35); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes psb-reveal-check {
+  from { opacity: 0; transform: scale(.65); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psb-slot[data-phase],
+  .psb-slot[data-phase] :is(.psb-notice, .psb-badge, .psb-ring, .psb-arc, .psb-fill, .psb-check, .psb-copy, .psb-caption) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

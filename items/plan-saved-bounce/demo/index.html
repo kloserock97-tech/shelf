@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Plan Saved Bounce</title>
+  <link rel="stylesheet" href="../variants/react/plan-saved-bounce.css">
+  <style>
+    html { background: transparent; }
+    body {
+      display: grid;
+      justify-items: center;
+      min-height: 100dvh;
+      box-sizing: border-box;
+      margin: 0;
+      padding: clamp(54px, 12vh, 94px) 14px 26px;
+    }
+    main {
+      align-self: start;
+      width: min(100%, 350px);
+      box-sizing: border-box;
+      padding: 20px 14px 16px;
+      border-radius: 28px;
+      background: light-dark(#f0f2f6, #1b1e25);
+      box-shadow: 0 10px 32px #00000013;
+    }
+    .demo-title { margin: 0 4px 3px; font-size: 22px; line-height: 1.2; letter-spacing: -.025em; }
+    .demo-period { margin: 0 4px 16px; color: var(--psb-secondary); font-size: 13px; }
+    .demo-week {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 2px;
+      margin: 0 0 28px;
+      padding: 8px;
+      list-style: none;
+      border-radius: 20px;
+      background: var(--psb-surface);
+    }
+    .demo-week li { display: grid; justify-items: center; gap: 3px; padding: 6px 0; border-radius: 12px; }
+    .demo-week span { color: var(--psb-secondary); font-size: 10px; }
+    .demo-week strong { font-size: 15px; font-weight: 650; }
+    .demo-week .selected { background: var(--psb-accent); color: #fff; }
+    .demo-week .selected span { color: #fff; }
+    .demo-week .planned { background: var(--psb-track); }
+    .demo-session { padding: 13px 14px; border-radius: 20px; background: var(--psb-surface); }
+    .demo-session h2 { margin: 0 0 10px; font-size: 16px; }
+    .demo-session__row { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 10px; }
+    .demo-session__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+      background: var(--psb-track); color: light-dark(#0067d8, #8bbfff); }
+    .demo-session__icon svg { width: 22px; height: 22px; }
+    .demo-session strong { font-size: 14px; font-weight: 650; }
+    .demo-session p { margin: 3px 0 0; color: var(--psb-secondary); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="psb-example">
+    <h1 class="demo-title">Расписание</h1>
+    <p class="demo-period">7–13 декабря</p>
+    <ol class="demo-week" aria-label="Дни недели">
+      <li><span>ПН</span><strong>7</strong></li>
+      <li class="selected" aria-current="date"><span>ВТ</span><strong>8</strong></li>
+      <li><span>СР</span><strong>9</strong></li>
+      <li><span>ЧТ</span><strong>10</strong></li>
+      <li class="planned"><span>ПТ</span><strong>11</strong></li>
+      <li><span>СБ</span><strong>12</strong></li>
+      <li><span>ВС</span><strong>13</strong></li>
+    </ol>
+
+    <div class="psb-slot" data-phase="idle">
+      <span class="psb-sr" role="status" aria-atomic="true"></span>
+      <div class="psb-notice" aria-hidden="true">
+        <span class="psb-badge" aria-hidden="true">
+          <svg class="psb-ring" viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="20"/>
+            <circle class="psb-arc" cx="24" cy="24" r="20" pathLength="1"/>
+          </svg>
+          <span class="psb-fill"></span>
+          <svg class="psb-check" viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg>
+        </span>
+        <div class="psb-copy">
+          <strong>План составлен</strong>
+          <span class="psb-caption">2 тренировки в неделю</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="demo-session" aria-label="Ближайшее занятие">
+      <h2>Сегодня</h2>
+      <div class="demo-session__row">
+        <span class="demo-session__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h4l3-6 4 12 3-6h6"/>
+          </svg>
+        </span>
+        <div><strong>Подвижность и баланс</strong><p>15 мин · 4 упражнения</p></div>
+      </div>
+    </section>
+    <button class="psb-button" type="button">Сохранить расписание</button>
+  </main>
+  <script type="module">
+    import { createPlanSavedBounce } from '../variants/react/plan-saved-bounce.js';
+
+    const slot = document.querySelector('.psb-slot');
+    const notice = slot.querySelector('.psb-notice');
+    const status = slot.querySelector('[role="status"]');
+    const title = slot.querySelector('.psb-copy strong');
+    const button = document.querySelector('.psb-button');
+
+    function showPhase(phase) {
+      const busy = phase === 'progress' || phase === 'success';
+      const message = phase === 'progress' ? 'Сохраняем план…' : 'План составлен';
+      slot.dataset.phase = phase;
+      notice.setAttribute('aria-hidden', String(phase !== 'docked'));
+      if (status.textContent !== message) status.textContent = message;
+      title.textContent = message;
+      button.setAttribute('aria-disabled', String(busy));
+      button.textContent = phase === 'docked' ? 'Повторить анимацию' : 'Сохранить расписание';
+    }
+
+    const animation = createPlanSavedBounce(showPhase);
+    slot.addEventListener('animationend', (event) => animation.animationEnded(event.animationName));
+    button.addEventListener('click', () => animation.play());
+
+    if (new URLSearchParams(location.search).has('shot')) showPhase('docked');
+  </script>
+</body>
+</html>
